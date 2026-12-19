@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
 import Image from "next/image";
-import { archive, logo } from "@/lib/archivo";
+import { logo } from "@/lib/archivo";
+import LiveArchive from "./LiveArchive";
 import styles from "./home.module.css";
 
 const facebook = "https://www.facebook.com/BandaToreraDelValle1";
@@ -11,9 +12,7 @@ const experiences = [
   {title:"Dos personas, una canción", desc:"Un recuerdo que se construye entre dos.", state:"Próximamente"},
 ];
 export default function HomeTorera() {
- const [active,setActive]=useState(0);
  const [exp,setExp]=useState(0);
- const entry=archive[active];
  return <div className={styles.site}>
    <a href="#inicio" className={styles.skip}>Saltar al contenido</a>
    <header className={styles.header}>
@@ -33,14 +32,7 @@ export default function HomeTorera() {
       </div>
       <a className={styles.scroll} href="#historia">Descubre nuestra historia <span aria-hidden>↓</span></a>
     </section>
-    <section id="historia" className={styles.archive} aria-labelledby="archive-title">
-      <div className={styles.sectionHeading}><div><p className={styles.kicker}>El archivo vivo</p><h2 id="archive-title">La memoria<br/>que suena.</h2></div><p>Cuatro discos. Una historia que sigue sonando.</p></div>
-      <div className={styles.yearRail} aria-label="Selecciona un disco">{archive.map((a,i)=><button key={a.year} aria-pressed={i===active} onClick={()=>setActive(i)}>{a.year}<span/></button>)}</div>
-      <div className={styles.archiveStage}>
-       <div className={styles.covers}>{archive.map((a,i)=><button key={a.year} type="button" aria-pressed={i===active} aria-label={a.title+" "+a.year} onClick={()=>setActive(i)} className={i===active?styles.selectedCover:styles.cover}><Image src={a.image} alt={a.title} width={440} height={440} unoptimized /></button>)}</div>
-       <div className={styles.recordInfo} aria-live="polite"><p className={styles.kicker}>{entry.year} · {entry.label}{entry.catalog?" / "+entry.catalog:""}</p><h3>{entry.title}</h3><div className={styles.controls}><button aria-label="Disco anterior" onClick={()=>setActive((active+archive.length-1)%archive.length)}>←</button><button aria-label="Disco siguiente" onClick={()=>setActive((active+1)%archive.length)}>→</button></div></div>
-      </div>
-    </section>
+    <LiveArchive />
     <section className={styles.reunion} aria-labelledby="reunion-title">
        <div className={styles.stageArt}><Image src="/assets/p01/escenario.webp" alt="Ilustración conceptual de escenario con luces rojas" fill unoptimized sizes="(max-width: 800px) 100vw, 60vw"/></div>
        <div className={styles.reunionText}><p className={styles.kicker}>El reencuentro</p><h2 id="reunion-title">Del disco<br/>al escenario.</h2><p>La historia volvió a sonar.</p><Image src="/assets/p01/banda-detalle.webp" alt="Detalle de imagen promocional de Banda Torera del Valle" width={800} height={250} unoptimized className={styles.band}/></div>

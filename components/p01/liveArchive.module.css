@@ -1,0 +1,325 @@
+.archive {
+  --archive-ink: #180f0d;
+  --archive-paper: #e5d7bd;
+  --archive-red: #c64a43;
+  --archive-muted: #c1b1a1;
+  padding: clamp(64px, 7vw, 108px) 5%;
+  scroll-margin-top: 90px;
+}
+
+/* H02: the visitor reads from the left and approaches a deeper space on the right. */
+.exhibit {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, .95fr) minmax(0, 2.2fr);
+  grid-template-rows: auto 1fr auto;
+  grid-template-areas: "heading stage" "details stage" "index index";
+  column-gap: clamp(20px, 3vw, 46px);
+  max-width: 1600px;
+  margin-inline: auto;
+  isolation: isolate;
+}
+.heading { grid-area: heading; padding-top: 10px; position: relative; }
+.kicker {
+  font-family: DMMono, monospace;
+  font-size: 12px;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+  color: #e09a8b;
+  margin: 0 0 18px;
+}
+.archive .heading h2 { font-size: clamp(42px, 4.35vw, 68px); line-height: .96; letter-spacing: -.055em; }
+.intro { color: var(--archive-muted); max-width: 25ch; line-height: 1.5; margin: 20px 0 0; }
+
+/* MAT08: perforated acoustic weave, softly lit from above. The gallery stays in normal page flow. */
+.stage {
+  grid-area: stage;
+  position: relative;
+  min-width: 0;
+  height: clamp(510px, 43vw, 690px);
+  background:
+    radial-gradient(ellipse at 53% 28%, #b9987233, transparent 65%),
+    radial-gradient(ellipse at 46% 58%, #2b2520 0, #171310 54%, #0d0b0a 95%);
+  border: 1px solid #43332b;
+  box-shadow: inset 0 0 80px #080605a6, 0 18px 55px #0005;
+  overflow: hidden;
+  isolation: isolate;
+}
+.stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(circle, #c3ae8d80 .55px, #080705a0 1px, transparent 1.5px);
+  background-size: 4px 4px;
+  opacity: .24;
+  mask-image: linear-gradient(#000, #0009 58%, transparent 95%);
+  pointer-events: none;
+}
+/* L05 overhead museum light; L01 ambient chiaroscuro. No color treatment on art. */
+.light {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 3%, #eccda54a, transparent 48%),
+    linear-gradient(116deg, transparent 18%, #f4d4a60a 38%, transparent 63%),
+    radial-gradient(ellipse at 50% 64%, transparent 32%, #0806058c 100%);
+  pointer-events: none;
+}
+.floor {
+  position: absolute;
+  inset: 50% -15% -22%;
+  transform: perspective(360px) rotateX(46deg);
+  transform-origin: center top;
+  background:
+    radial-gradient(ellipse at 50% 2%, #7f5f3740, transparent 62%),
+    repeating-linear-gradient(90deg, transparent 0 73px, #d7bb9811 74px 75px),
+    repeating-linear-gradient(0deg, transparent 0 54px, #d7bb980d 55px 56px),
+    linear-gradient(#221a15, #0a0807);
+  border-top: 1px solid #94725029;
+  pointer-events: none;
+  opacity: .75;
+}
+/* C06: an oblique orbit is an orientation cue, not a moving carousel track. */
+.orbit {
+  position: absolute;
+  left: 7%;
+  right: 7%;
+  top: 24%;
+  bottom: 11%;
+  border-radius: 50%;
+  border: 1px solid #ba66554f;
+  transform: rotate(-6deg);
+  pointer-events: none;
+}
+.orbit span:first-child { position: absolute; inset: 12% 7%; border: 1px solid #d9bda022; border-radius: 50%; }
+.orbit span:last-child {
+  position: absolute;
+  width: 23%;
+  height: 1px;
+  bottom: 3%;
+  left: 39%;
+  background: linear-gradient(90deg, transparent, #b8453d, #f39a82, #b8453d, transparent);
+  box-shadow: 0 0 8px #aa342e86;
+}
+.objects { position: absolute; inset: 0; perspective: 1100px; }
+.object {
+  --depth: 0px;
+  --left: 50%;
+  --top: 50%;
+  --w: 30%;
+  position: absolute;
+  z-index: var(--layer);
+  top: var(--top);
+  left: var(--left);
+  width: var(--w);
+  display: block;
+  padding: 0;
+  color: var(--archive-paper);
+  background: none;
+  border: 0;
+  transform: translate(-50%, -50%) translateZ(var(--depth));
+  transition:
+    left 780ms cubic-bezier(.2,.75,.2,1),
+    top 780ms cubic-bezier(.2,.75,.2,1),
+    width 780ms cubic-bezier(.2,.75,.2,1),
+    transform 780ms cubic-bezier(.2,.75,.2,1);
+  -webkit-tap-highlight-color: transparent;
+  outline-offset: 6px;
+}
+/* C05: four distinct depth/scale levels with the largest object in front.
+   A stable DOM node per album performs the shared-object transition (TR02). */
+.object[data-slot="0"] { --left: 50%; --top: 65%; --w: 35%; --depth: 63px; --layer: 6; }
+.object[data-slot="1"] { --left: 82%; --top: 42%; --w: 21%; --depth: -20px; --layer: 4; }
+.object[data-slot="2"] { --left: 50%; --top: 20%; --w: 17%; --depth: -100px; --layer: 2; }
+.object[data-slot="3"] { --left: 18%; --top: 42%; --w: 21%; --depth: -20px; --layer: 4; }
+.exhibit[data-view="detail"] .object[data-slot="0"] { --top: 65%; --w: 39%; --depth: 92px; }
+.exhibit[data-view="detail"] .object[data-slot="1"] { --left: 84%; --top: 38%; --w: 19%; }
+.exhibit[data-view="detail"] .object[data-slot="3"] { --left: 16%; --top: 38%; --w: 19%; }
+.exhibit[data-view="detail"] .object[data-slot="2"] { --top: 17%; --w: 15%; }
+
+.sleeve {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+  padding: 5px;
+  /* MAT05 and L02: the rough paper edge catches a lateral light. */
+  background:
+    repeating-linear-gradient(100deg, #5e482416 0 1px, transparent 1px 3px),
+    linear-gradient(140deg, #f0e2c6, #b5a485 60%, #8f7a59);
+  border: 1px solid #e3d1b0;
+  box-shadow: 4px 5px 0 #554333, 6px 7px 0 #2c2119, 0 16px 28px #000a;
+  transition: box-shadow 430ms, border-color 430ms;
+}
+.cover { display: block; width: 100%; height: 100%; object-fit: contain; }
+/* MAT07: the glass covers only the margin, never obscuring or tinting artwork. */
+.sleeve::before {
+  content: "";
+  position: absolute;
+  inset: -9px;
+  border: 1px solid #d7dce0;
+  border-top-color: #f5f3ec;
+  border-right-color: #9cabaeb3;
+  box-shadow: inset 0 0 0 3px #d4e1df20, 0 0 0 3px #c5c9ca15, 0 0 18px #d1c4a62d;
+  background:
+    linear-gradient(115deg, #eeffff8c, #e2f5ff08 25%, transparent 45%) top/100% 3px no-repeat,
+    linear-gradient(180deg, #e9f5f58c, #aeced522, transparent) left/3px 100% no-repeat;
+  opacity: 0;
+  transition: opacity 460ms;
+  pointer-events: none;
+}
+.object[aria-pressed="true"] .sleeve::before { opacity: 1; }
+.object[data-slot="0"] .sleeve { box-shadow: 5px 6px 0 #5a4737, 7px 8px 0 #271b16, 0 27px 50px #000b, 0 0 45px #d6b07b20; }
+.object:hover .sleeve, .object:focus-visible .sleeve { border-color: #fff3dd; box-shadow: 0 0 0 2px #d4aa82, 0 20px 40px #000b; }
+.object:focus-visible { z-index: 9; }
+.objectYear {
+  display: inline-block;
+  position: relative;
+  font: 14px/1.4 DMMono, monospace;
+  letter-spacing: .05em;
+  margin-top: 13px;
+  color: #ead6bc;
+  text-shadow: 0 2px 5px #000;
+}
+.object[aria-pressed="true"] .objectYear { color: #ffe5dc; }
+.object[aria-pressed="true"] .objectYear::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 8px 2px 0;
+  background: var(--archive-red);
+  border-radius: 50%;
+  box-shadow: 0 0 6px #e94843;
+}
+/* F02: a single residual light trace emanates from the selected frame, not a loop. */
+.object[aria-pressed="true"] .sleeve::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border: 1px solid #d95247;
+  animation: resonance 860ms ease-out both;
+  pointer-events: none;
+}
+@keyframes resonance {
+  from { transform: scale(1); opacity: .74; }
+  to { transform: scale(1.12); opacity: 0; }
+}
+
+.details { grid-area: details; display: flex; flex-direction: column; justify-content: end; min-width: 0; padding-top: 32px; }
+.caption { min-height: 226px; display: flex; align-items: stretch; }
+.overview { align-self: center; padding: 19px 0 22px; border-top: 1px solid #74423b; width: 100%; }
+.range { font: 400 clamp(31px, 3vw, 53px)/1.1 Cormorant, serif; white-space: nowrap; }
+.overview p { max-width: 27ch; line-height: 1.55; color: var(--archive-muted); margin: 12px 0 0; }
+/* MAT05 archival exhibit label. The information is real data from lib/archivo. */
+.record {
+  position: relative;
+  width: 100%;
+  align-self: start;
+  padding: 21px 22px 19px;
+  color: var(--archive-ink);
+  background:
+    repeating-linear-gradient(0deg, #836b4920 0 1px, transparent 1px 5px),
+    linear-gradient(120deg, #f1e6d0, #d8c8a9);
+  border: 1px solid #efe4ca;
+  box-shadow: 0 3px 0 #7d6a4e, 0 10px 28px #0005;
+  animation: label-in 360ms ease-out both;
+}
+.record::before { content: ""; position: absolute; left: -1px; top: -1px; bottom: -1px; width: 4px; background: linear-gradient(90deg, #762522, #b83d37, #882422); }
+@keyframes label-in { from { opacity: .7; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+.meta { font: 12px/1.3 DMMono, monospace; letter-spacing: .08em; text-transform: uppercase; color: #732f28; margin: 0 0 10px; }
+.recordYear { font-size: clamp(37px, 3.8vw, 62px); font-weight: 700; letter-spacing: -.065em; line-height: .98; display: block; }
+.record h3 { font: 400 clamp(27px, 2.9vw, 43px)/.98 Cormorant, serif; margin: 8px 0 16px; }
+.record dl { margin: 0; padding-top: 10px; border-top: 1px solid #8d72587a; display: flex; flex-wrap: wrap; gap: 12px 21px; }
+.record dl div { min-width: 0; }
+.record dt { color: #69533e; font: 12px/1.4 DMMono, monospace; }
+.record dd { font-size: 14px; font-weight: 700; margin: 2px 0 0; }
+
+.controls { display: flex; align-items: stretch; gap: 8px; margin-top: 19px; }
+.controls button { border: 1px solid #73524a; background: #191311; color: #f3e6d4; min-height: 46px; font-size: 13px; }
+.controls button:not(:disabled):hover { background: #62312b; border-color: #cd7d6a; }
+.controls button:disabled { opacity: .47; cursor: default; }
+.returnButton { flex: 1; text-align: left; padding-inline: 12px; white-space: nowrap; }
+.returnButton span { margin-right: 5px; }
+.stepper { display: flex; gap: 5px; }
+.stepper button { width: 46px; padding: 0; font-size: 20px; }
+.index {
+  grid-area: index;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 22px;
+  padding-top: 24px;
+  border-top: 1px solid #51362f;
+  margin-top: 30px;
+}
+.index p { color: var(--archive-muted); font-size: 14px; margin: 0; }
+.years { display: flex; flex: 1; max-width: 68%; gap: 8px; }
+.years button {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  border: 1px solid #6b453c;
+  background: #1e1613;
+  color: #dcccb7;
+  font: 16px DMMono, monospace;
+  padding: 8px 5px;
+  transition: background 200ms, border-color 200ms;
+}
+.years button:hover { border-color: #e5ae96; background: #3a2420; }
+.years button[aria-pressed="true"] {
+  border-color: #df9783;
+  border-bottom: 3px solid #dd514a;
+  background: linear-gradient(145deg, #682c29, #351c1a);
+  color: #fff1df;
+}
+
+@media (max-width: 1120px) {
+  .exhibit { grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr); column-gap: 22px; }
+  .archive .heading h2 { font-size: clamp(40px, 4.4vw, 60px); }
+  .controls { flex-wrap: wrap; }
+}
+@media (max-width: 900px) {
+  .archive { scroll-margin-top: 0; }
+  .exhibit {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto;
+    grid-template-areas: "heading" "stage" "details" "index";
+    gap: 22px;
+  }
+  .heading { padding-top: 0; }
+  .archive .heading h2 { font-size: clamp(44px, 9vw, 68px); }
+  .intro { max-width: none; margin-top: 12px; }
+  .stage { height: clamp(400px, 76vw, 610px); }
+  .details { padding-top: 0; justify-content: start; }
+  .caption { min-height: 0; }
+  .overview { padding: 0; border: none; }
+  .overview p { max-width: none; }
+  .record { max-width: 100%; }
+  .controls { margin-top: 16px; flex-wrap: nowrap; }
+  .index { align-items: start; flex-direction: column; gap: 10px; padding-top: 18px; margin-top: 0; }
+  .years { width: 100%; max-width: none; }
+}
+@media (max-width: 560px) {
+  .archive { padding-inline: 5%; }
+  .stage { height: clamp(380px, 103vw, 455px); }
+  .objects { perspective: 800px; }
+  .object[data-slot="0"] { --top: 72%; --w: 49%; --depth: 25px; }
+  .object[data-slot="1"] { --left: 82%; --top: 37%; --w: 29%; --depth: -13px; }
+  .object[data-slot="2"] { --top: 15%; --w: 26%; --depth: -68px; }
+  .object[data-slot="3"] { --left: 18%; --top: 37%; --w: 29%; --depth: -13px; }
+  .exhibit[data-view="detail"] .object[data-slot="0"] { --top: 71%; --w: 52%; --depth: 32px; }
+  .exhibit[data-view="detail"] .object[data-slot="1"] { --left: 83%; --top: 31%; --w: 28%; }
+  .exhibit[data-view="detail"] .object[data-slot="3"] { --left: 17%; --top: 31%; --w: 28%; }
+  .exhibit[data-view="detail"] .object[data-slot="2"] { --top: 15%; --w: 25%; }
+  .sleeve { padding: 3px; }
+  .sleeve::before { inset: -6px; }
+  .objectYear { margin-top: 9px; font-size: 13px; }
+  .orbit { top: 16%; bottom: 12%; left: 4%; right: 4%; transform: rotate(-3deg); }
+  .record { padding: 18px 19px; }
+  .recordYear { font-size: 46px; }
+  .record h3 { font-size: 33px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .archive *, .archive *::before, .archive *::after { transition: none !important; animation: none !important; }
+}
