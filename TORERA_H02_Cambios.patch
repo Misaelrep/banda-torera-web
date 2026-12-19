@@ -1,0 +1,550 @@
+From 601b9a742d719b7b293cc4d2a17c10bcf82afbdf Mon Sep 17 00:00:00 2001
+From: Codex <codex@openai.com>
+Date: Sat, 19 Dec 2026 01:35:34 +0000
+Subject: [PATCH] H02: exhibit Torera records in a live spatial archive
+
+---
+ components/p01/HomeTorera.tsx         |  14 +-
+ components/p01/LiveArchive.tsx        | 137 +++++++++++
+ components/p01/home.module.css        |   6 +-
+ components/p01/liveArchive.module.css | 325 ++++++++++++++++++++++++++
+ 4 files changed, 467 insertions(+), 15 deletions(-)
+ create mode 100644 components/p01/LiveArchive.tsx
+ create mode 100644 components/p01/liveArchive.module.css
+
+diff --git a/components/p01/HomeTorera.tsx b/components/p01/HomeTorera.tsx
+index ab3db61..a924478 100644
+--- a/components/p01/HomeTorera.tsx
++++ b/components/p01/HomeTorera.tsx
+@@ -1,7 +1,8 @@
+ "use client";
+ import { useState } from "react";
+ import Image from "next/image";
+-import { archive, logo } from "@/lib/archivo";
++import { logo } from "@/lib/archivo";
++import LiveArchive from "./LiveArchive";
+ import styles from "./home.module.css";
+ 
+ const facebook = "https://www.facebook.com/BandaToreraDelValle1";
+@@ -11,9 +12,7 @@ const experiences = [
+   {title:"Dos personas, una canción", desc:"Un recuerdo que se construye entre dos.", state:"Próximamente"},
+ ];
+ export default function HomeTorera() {
+- const [active,setActive]=useState(0);
+  const [exp,setExp]=useState(0);
+- const entry=archive[active];
+  return <div className={styles.site}>
+    <a href="#inicio" className={styles.skip}>Saltar al contenido</a>
+    <header className={styles.header}>
+@@ -33,14 +32,7 @@ export default function HomeTorera() {
+       </div>
+       <a className={styles.scroll} href="#historia">Descubre nuestra historia <span aria-hidden>↓</span></a>
+     </section>
+-    <section id="historia" className={styles.archive} aria-labelledby="archive-title">
+-      <div className={styles.sectionHeading}><div><p className={styles.kicker}>El archivo vivo</p><h2 id="archive-title">La memoria<br/>que suena.</h2></div><p>Cuatro discos. Una historia que sigue sonando.</p></div>
+-      <div className={styles.yearRail} aria-label="Selecciona un disco">{archive.map((a,i)=><button key={a.year} aria-pressed={i===active} onClick={()=>setActive(i)}>{a.year}<span/></button>)}</div>
+-      <div className={styles.archiveStage}>
+-       <div className={styles.covers}>{archive.map((a,i)=><button key={a.year} type="button" aria-pressed={i===active} aria-label={a.title+" "+a.year} onClick={()=>setActive(i)} className={i===active?styles.selectedCover:styles.cover}><Image src={a.image} alt={a.title} width={440} height={440} unoptimized /></button>)}</div>
+-       <div className={styles.recordInfo} aria-live="polite"><p className={styles.kicker}>{entry.year} · {entry.label}{entry.catalog?" / "+entry.catalog:""}</p><h3>{entry.title}</h3><div className={styles.controls}><button aria-label="Disco anterior" onClick={()=>setActive((active+archive.length-1)%archive.length)}>←</button><button aria-label="Disco siguiente" onClick={()=>setActive((active+1)%archive.length)}>→</button></div></div>
+-      </div>
+-    </section>
++    <LiveArchive />
+     <section className={styles.reunion} aria-labelledby="reunion-title">
+        <div className={styles.stageArt}><Image src="/assets/p01/escenario.webp" alt="Ilustración conceptual de escenario con luces rojas" fill unoptimized sizes="(max-width: 800px) 100vw, 60vw"/></div>
+        <div className={styles.reunionText}><p className={styles.kicker}>El reencuentro</p><h2 id="reunion-title">Del disco<br/>al escenario.</h2><p>La historia volvió a sonar.</p><Image src="/assets/p01/banda-detalle.webp" alt="Detalle de imagen promocional de Banda Torera del Valle" width={800} height={250} unoptimized className={styles.band}/></div>
+diff --git a/components/p01/LiveArchive.tsx b/components/p01/LiveArchive.tsx
+new file mode 100644
+index 0000000..48c64b6
+--- /dev/null
++++ b/components/p01/LiveArchive.tsx
+@@ -0,0 +1,137 @@
++"use client";
++
++import { useRef, useState, type KeyboardEvent } from "react";
++import Image from "next/image";
++import { archive } from "@/lib/archivo";
++import styles from "./liveArchive.module.css";
++
++const count = archive.length;
++
++export default function LiveArchive() {
++  const [selected, setSelected] = useState<number | null>(null);
++  const archiveHeading = useRef<HTMLHeadingElement>(null);
++  const entry = selected === null ? null : archive[selected];
++  const anchor = selected ?? 0;
++
++  function select(index: number) {
++    setSelected((index + count) % count);
++  }
++
++  function returnToArchive() {
++    if (selected === null) return;
++    setSelected(null);
++    // Explicit return: restore the overview and its visible keyboard entry point.
++    // Native focus brings the heading into view only if necessary; no scroll lock.
++    archiveHeading.current?.focus();
++  }
++
++  function onKeyDown(event: KeyboardEvent<HTMLElement>) {
++    if (event.key === "Escape" && selected !== null) {
++      event.preventDefault();
++      returnToArchive();
++    }
++  }
++
++  return (
++    <section
++      id="historia"
++      className={styles.archive}
++      aria-labelledby="archive-title"
++      onKeyDown={onKeyDown}
++    >
++      <div className={styles.exhibit} data-view={entry ? "detail" : "archive"}>
++        <div className={styles.heading}>
++          <p className={styles.kicker}>El archivo vivo</p>
++          <h2 id="archive-title" ref={archiveHeading} tabIndex={-1}>La memoria<br />que suena.</h2>
++          <p className={styles.intro}>Cuatro discos. Una historia que sigue sonando.</p>
++        </div>
++
++        <div className={styles.stage} role="group" aria-label="Exposición de portadas">
++          <div className={styles.light} aria-hidden="true" />
++          <div className={styles.floor} aria-hidden="true" />
++          <div className={styles.orbit} aria-hidden="true">
++            <span />
++            <span />
++          </div>
++          <div className={styles.objects}>
++            {archive.map((album, index) => {
++              const slot = (index - anchor + count) % count;
++              const active = selected === index;
++              return (
++                <button
++                  key={album.year}
++                  className={styles.object}
++                  type="button"
++                  data-slot={slot}
++                  aria-label={`Explorar ${album.title}, ${album.year}`}
++                  aria-pressed={active}
++                  onClick={() => select(index)}
++                >
++                  <span className={styles.sleeve}>
++                    <Image
++                      src={album.image}
++                      alt=""
++                      width={album.year === "2000" ? 640 : 1200}
++                      height={album.year === "2000" ? 640 : 1200}
++                      unoptimized
++                      draggable={false}
++                      className={styles.cover}
++                    />
++                  </span>
++                  <span className={styles.objectYear}>{album.year}</span>
++                </button>
++              );
++            })}
++          </div>
++        </div>
++
++        <div className={styles.details}>
++          <div className={styles.caption} aria-live="polite" aria-atomic="true">
++            {entry ? (
++              <div className={styles.record} key={entry.year}>
++                <p className={styles.meta}>Ficha del disco</p>
++                <span className={styles.recordYear}>{entry.year}</span>
++                <h3>{entry.title}</h3>
++                <dl>
++                  <div><dt>Sello</dt><dd>{entry.label}</dd></div>
++                  {entry.catalog && <div><dt>Catálogo</dt><dd>{entry.catalog}</dd></div>}
++                </dl>
++              </div>
++            ) : (
++              <div className={styles.overview}>
++                <span className={styles.range}>1998 — 2001</span>
++                <p>Selecciona una portada para acercarte a su historia.</p>
++              </div>
++            )}
++          </div>
++          <div className={styles.controls} role="group" aria-label="Controles del archivo">
++            <button type="button" className={styles.returnButton} onClick={returnToArchive} disabled={!entry}>
++              <span aria-hidden="true">↶</span> Volver al archivo
++            </button>
++            <div className={styles.stepper}>
++              <button type="button" aria-label="Disco anterior" disabled={!entry} onClick={() => select(anchor - 1)}>←</button>
++              <button type="button" aria-label="Disco siguiente" disabled={!entry} onClick={() => select(anchor + 1)}>→</button>
++            </div>
++          </div>
++        </div>
++
++        <div className={styles.index} role="group" aria-label="Índice del archivo por año">
++          <p>Explorar por año</p>
++          <div className={styles.years}>
++            {archive.map((album, index) => (
++              <button
++                key={album.year}
++                type="button"
++                aria-label={`Seleccionar ${album.year}: ${album.title}`}
++                aria-pressed={selected === index}
++                onClick={() => select(index)}
++              >
++                {album.year}
++              </button>
++            ))}
++          </div>
++        </div>
++      </div>
++    </section>
++  );
++}
+diff --git a/components/p01/home.module.css b/components/p01/home.module.css
+index e352d19..1913cc2 100644
+--- a/components/p01/home.module.css
++++ b/components/p01/home.module.css
+@@ -15,12 +15,10 @@
+ .heroTop{display:flex;justify-content:space-between;font-family:DMMono,monospace;font-size:12px;letter-spacing:.11em;color:#cab7a9}
+ .heroContent{margin-top:auto;margin-bottom:5vh}.hero h1{font-size:clamp(76px,20.9vw,350px);font-weight:700;letter-spacing:-.085em;line-height:.78;margin:0 0 30px -.047em;color:var(--paper);text-shadow:0 5px 60px #0008}
+ .heroBottom{display:flex;justify-content:space-between;align-items:end;gap:25px}.heroPhrase{font-family:Cormorant,serif;font-size:clamp(36px,5vw,76px);line-height:.95;margin:0 0 12px}.muted{color:var(--muted);margin:0}.primary{display:inline-flex;align-items:center;justify-content:space-between;gap:28px;background:#982a2c;color:#fff6ed!important;padding:17px 22px;font-weight:700;font-size:14px;min-height:52px;transition:background .2s}.primary:hover,.topCta:hover{background:#b03939}.scroll{font-size:12px;color:#c4b5a7!important;display:flex;gap:20px;align-items:center}
+-.archive,.experiences,.booking{padding:100px 5%;scroll-margin-top:90px}.sectionHeading{display:flex;align-items:end;justify-content:space-between;gap:25px}.sectionHeading>p{max-width:260px;color:var(--muted)}
++.experiences,.booking{padding:100px 5%;scroll-margin-top:90px}
+ .kicker{text-transform:uppercase;font-family:DMMono,monospace;font-size:12px;letter-spacing:.13em;color:#df8b7f;margin:0 0 20px}
+ .site h2{font-size:clamp(46px,7vw,105px);letter-spacing:-.06em;line-height:.94;margin:0;font-weight:700}
+-.yearRail{display:grid;grid-template-columns:repeat(4,1fr);margin:50px 0 32px;border-bottom:1px solid #67413b;gap:8px}.yearRail button{background:none;border:0;color:#bba99b;display:grid;gap:16px;text-align:left;font-family:DMMono,monospace;padding:12px 0 0;font-size:clamp(17px,2.4vw,32px)}.yearRail button span{height:3px;background:transparent}.yearRail button[aria-pressed=true]{color:#f2dfcc}.yearRail button[aria-pressed=true] span{background:#c74942}
+-.archiveStage{display:grid;grid-template-columns:2.4fr 1fr;gap:40px;align-items:center}.covers{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;perspective:1100px;align-items:center;min-width:0}.covers button{border:0;padding:0;background:none;transition:transform .45s,opacity .45s;box-shadow:0 16px 35px #0008}.covers img{width:100%;height:auto;display:block}.cover{transform:rotateY(-17deg) scale(.92);opacity:.57}.selectedCover{transform:translateY(-8px) scale(1.03);opacity:1;outline:1px solid #d88a6b}.covers button:hover{opacity:1}.recordInfo h3{font-family:Cormorant,serif;font-size:clamp(32px,4vw,56px);line-height:1;margin:0}.controls{display:flex;gap:10px;margin-top:24px}.controls button{border:1px solid #735650;background:transparent;color:var(--paper);padding:12px 18px}.controls button:hover{background:#402524}
+ .reunion{min-height:640px;position:relative;isolation:isolate;display:flex;align-items:center;padding:85px 5%;border-top:1px solid #5c2d2a;border-bottom:1px solid #5c2d2a;background:#100d0c}.stageArt{position:absolute;inset:0 0 0 33%;z-index:-2}.stageArt img{object-fit:cover;object-position:right}.reunion:after{position:absolute;inset:0;z-index:-1;content:"";background:linear-gradient(90deg,#100d0c 15%,#100d0cea 35%,transparent 90%)}.reunionText{max-width:630px}.reunionText>p:not(.kicker){font-family:Cormorant,serif;font-size:32px}.band{width:100%;height:auto;max-width:550px;margin-top:24px}.conceptLabel{position:absolute;bottom:20px;right:5%;color:#d2c4b2;font-size:11px;text-shadow:0 1px 5px #000}
+ .experiences{display:grid;grid-template-columns:1.12fr 1fr;align-items:center;gap:6%;border-bottom:1px solid #5c2d2a}.constellation{position:relative;min-height:470px;isolation:isolate}.constellation img{object-fit:contain;filter:brightness(1.13)}.constellationLine{position:absolute;inset:12% 5%;border:1px solid #c3504933;border-radius:50%;transform:rotate(-13deg);pointer-events:none}.expContent h2{font-size:clamp(42px,5vw,76px)}.expContent em{font-family:Cormorant,serif;font-weight:400;font-style:normal}.expList{display:grid;margin-top:30px;border-top:1px solid #61423a}.expList button{display:flex;justify-content:space-between;align-items:center;gap:20px;text-align:left;padding:18px 0;color:var(--paper);background:none;border:0;border-bottom:1px solid #61423a}.expList button strong{font-size:17px;display:block;font-weight:700}.expList button small{display:block;color:var(--muted);margin-top:5px}.expList button[aria-pressed=true]{color:#f1a599}.expStatus{margin-top:18px;font-size:13px;color:var(--muted)}.expStatus span{color:#df8b7f;font-family:DMMono,monospace;text-transform:uppercase;font-size:11px}.expStatus p{margin:6px 0}
+ .booking{background:#e7d9c1;color:#231918}.booking .kicker{color:#8c2526}.bookingBottom{display:flex;justify-content:space-between;align-items:end;gap:24px;margin-top:30px}.bookingBottom p{line-height:1.8;margin:0}.footer{padding:28px 5%;display:flex;align-items:center;justify-content:space-between;gap:20px;color:#b9a89d;font-size:12px}.footer img{width:100px;height:auto}
+-@media(max-width:800px){.header{position:relative;flex-wrap:wrap;gap:12px;padding:12px 5%}.header nav{order:3;width:100%;justify-content:space-between;gap:10px;padding:8px 0;font-size:13px}.logo{width:100px}.topCta{font-size:12px;padding:10px 11px}.hero{min-height:72svh;padding-top:22px}.heroArt{inset:0}.heroShade{background:linear-gradient(0deg,#100d0c 0%,#100d0c22 70%,#100d0cb8 100%)}.heroTop{font-size:9px;gap:12px}.hero h1{font-size:21vw;letter-spacing:-.075em;margin-bottom:24px}.heroBottom{align-items:start;flex-direction:column}.heroPhrase{font-size:43px}.heroContent{margin-bottom:35px}.archive,.experiences,.booking{padding:64px 5%;scroll-margin-top:0}.sectionHeading,.bookingBottom{align-items:start;flex-direction:column}.archiveStage{grid-template-columns:1fr;gap:28px}.covers{grid-template-columns:repeat(4,1fr);gap:5px}.yearRail{margin-top:30px}.reunion{min-height:590px;align-items:end;padding-bottom:65px}.stageArt{inset:0}.reunion:after{background:linear-gradient(0deg,#100d0c 0%,#100d0cf0 28%,#100d0c15 95%)}.reunionText{width:100%}.reunionText>p:not(.kicker){font-size:28px}.conceptLabel{max-width:90%;font-size:10px}.experiences{grid-template-columns:1fr;gap:20px}.constellation{min-height:0;aspect-ratio:1.5}.footer{flex-wrap:wrap}.footer span{order:3;width:100%}}
++@media(max-width:800px){.header{position:relative;flex-wrap:wrap;gap:12px;padding:12px 5%}.header nav{order:3;width:100%;justify-content:space-between;gap:10px;padding:8px 0;font-size:13px}.logo{width:100px}.topCta{font-size:12px;padding:10px 11px}.hero{min-height:72svh;padding-top:22px}.heroArt{inset:0}.heroShade{background:linear-gradient(0deg,#100d0c 0%,#100d0c22 70%,#100d0cb8 100%)}.heroTop{font-size:9px;gap:12px}.hero h1{font-size:21vw;letter-spacing:-.075em;margin-bottom:24px}.heroBottom{align-items:start;flex-direction:column}.heroPhrase{font-size:43px}.heroContent{margin-bottom:35px}.experiences,.booking{padding:64px 5%;scroll-margin-top:0}.bookingBottom{align-items:start;flex-direction:column}.reunion{min-height:590px;align-items:end;padding-bottom:65px}.stageArt{inset:0}.reunion:after{background:linear-gradient(0deg,#100d0c 0%,#100d0cf0 28%,#100d0c15 95%)}.reunionText{width:100%}.reunionText>p:not(.kicker){font-size:28px}.conceptLabel{max-width:90%;font-size:10px}.experiences{grid-template-columns:1fr;gap:20px}.constellation{min-height:0;aspect-ratio:1.5}.footer{flex-wrap:wrap}.footer span{order:3;width:100%}}
+diff --git a/components/p01/liveArchive.module.css b/components/p01/liveArchive.module.css
+new file mode 100644
+index 0000000..dc8a6db
+--- /dev/null
++++ b/components/p01/liveArchive.module.css
+@@ -0,0 +1,325 @@
++.archive {
++  --archive-ink: #180f0d;
++  --archive-paper: #e5d7bd;
++  --archive-red: #c64a43;
++  --archive-muted: #c1b1a1;
++  padding: clamp(64px, 7vw, 108px) 5%;
++  scroll-margin-top: 90px;
++}
++
++/* H02: the visitor reads from the left and approaches a deeper space on the right. */
++.exhibit {
++  position: relative;
++  display: grid;
++  grid-template-columns: minmax(0, .95fr) minmax(0, 2.2fr);
++  grid-template-rows: auto 1fr auto;
++  grid-template-areas: "heading stage" "details stage" "index index";
++  column-gap: clamp(20px, 3vw, 46px);
++  max-width: 1600px;
++  margin-inline: auto;
++  isolation: isolate;
++}
++.heading { grid-area: heading; padding-top: 10px; position: relative; }
++.kicker {
++  font-family: DMMono, monospace;
++  font-size: 12px;
++  letter-spacing: .13em;
++  text-transform: uppercase;
++  color: #e09a8b;
++  margin: 0 0 18px;
++}
++.archive .heading h2 { font-size: clamp(42px, 4.35vw, 68px); line-height: .96; letter-spacing: -.055em; }
++.intro { color: var(--archive-muted); max-width: 25ch; line-height: 1.5; margin: 20px 0 0; }
++
++/* MAT08: perforated acoustic weave, softly lit from above. The gallery stays in normal page flow. */
++.stage {
++  grid-area: stage;
++  position: relative;
++  min-width: 0;
++  height: clamp(510px, 43vw, 690px);
++  background:
++    radial-gradient(ellipse at 53% 28%, #b9987233, transparent 65%),
++    radial-gradient(ellipse at 46% 58%, #2b2520 0, #171310 54%, #0d0b0a 95%);
++  border: 1px solid #43332b;
++  box-shadow: inset 0 0 80px #080605a6, 0 18px 55px #0005;
++  overflow: hidden;
++  isolation: isolate;
++}
++.stage::before {
++  content: "";
++  position: absolute;
++  inset: 0;
++  background-image: radial-gradient(circle, #c3ae8d80 .55px, #080705a0 1px, transparent 1.5px);
++  background-size: 4px 4px;
++  opacity: .24;
++  mask-image: linear-gradient(#000, #0009 58%, transparent 95%);
++  pointer-events: none;
++}
++/* L05 overhead museum light; L01 ambient chiaroscuro. No color treatment on art. */
++.light {
++  position: absolute;
++  inset: 0;
++  background:
++    radial-gradient(ellipse at 50% 3%, #eccda54a, transparent 48%),
++    linear-gradient(116deg, transparent 18%, #f4d4a60a 38%, transparent 63%),
++    radial-gradient(ellipse at 50% 64%, transparent 32%, #0806058c 100%);
++  pointer-events: none;
++}
++.floor {
++  position: absolute;
++  inset: 50% -15% -22%;
++  transform: perspective(360px) rotateX(46deg);
++  transform-origin: center top;
++  background:
++    radial-gradient(ellipse at 50% 2%, #7f5f3740, transparent 62%),
++    repeating-linear-gradient(90deg, transparent 0 73px, #d7bb9811 74px 75px),
++    repeating-linear-gradient(0deg, transparent 0 54px, #d7bb980d 55px 56px),
++    linear-gradient(#221a15, #0a0807);
++  border-top: 1px solid #94725029;
++  pointer-events: none;
++  opacity: .75;
++}
++/* C06: an oblique orbit is an orientation cue, not a moving carousel track. */
++.orbit {
++  position: absolute;
++  left: 7%;
++  right: 7%;
++  top: 24%;
++  bottom: 11%;
++  border-radius: 50%;
++  border: 1px solid #ba66554f;
++  transform: rotate(-6deg);
++  pointer-events: none;
++}
++.orbit span:first-child { position: absolute; inset: 12% 7%; border: 1px solid #d9bda022; border-radius: 50%; }
++.orbit span:last-child {
++  position: absolute;
++  width: 23%;
++  height: 1px;
++  bottom: 3%;
++  left: 39%;
++  background: linear-gradient(90deg, transparent, #b8453d, #f39a82, #b8453d, transparent);
++  box-shadow: 0 0 8px #aa342e86;
++}
++.objects { position: absolute; inset: 0; perspective: 1100px; }
++.object {
++  --depth: 0px;
++  --left: 50%;
++  --top: 50%;
++  --w: 30%;
++  position: absolute;
++  z-index: var(--layer);
++  top: var(--top);
++  left: var(--left);
++  width: var(--w);
++  display: block;
++  padding: 0;
++  color: var(--archive-paper);
++  background: none;
++  border: 0;
++  transform: translate(-50%, -50%) translateZ(var(--depth));
++  transition:
++    left 780ms cubic-bezier(.2,.75,.2,1),
++    top 780ms cubic-bezier(.2,.75,.2,1),
++    width 780ms cubic-bezier(.2,.75,.2,1),
++    transform 780ms cubic-bezier(.2,.75,.2,1);
++  -webkit-tap-highlight-color: transparent;
++  outline-offset: 6px;
++}
++/* C05: four distinct depth/scale levels with the largest object in front.
++   A stable DOM node per album performs the shared-object transition (TR02). */
++.object[data-slot="0"] { --left: 50%; --top: 65%; --w: 35%; --depth: 63px; --layer: 6; }
++.object[data-slot="1"] { --left: 82%; --top: 42%; --w: 21%; --depth: -20px; --layer: 4; }
++.object[data-slot="2"] { --left: 50%; --top: 20%; --w: 17%; --depth: -100px; --layer: 2; }
++.object[data-slot="3"] { --left: 18%; --top: 42%; --w: 21%; --depth: -20px; --layer: 4; }
++.exhibit[data-view="detail"] .object[data-slot="0"] { --top: 65%; --w: 39%; --depth: 92px; }
++.exhibit[data-view="detail"] .object[data-slot="1"] { --left: 84%; --top: 38%; --w: 19%; }
++.exhibit[data-view="detail"] .object[data-slot="3"] { --left: 16%; --top: 38%; --w: 19%; }
++.exhibit[data-view="detail"] .object[data-slot="2"] { --top: 17%; --w: 15%; }
++
++.sleeve {
++  position: relative;
++  display: block;
++  aspect-ratio: 1;
++  padding: 5px;
++  /* MAT05 and L02: the rough paper edge catches a lateral light. */
++  background:
++    repeating-linear-gradient(100deg, #5e482416 0 1px, transparent 1px 3px),
++    linear-gradient(140deg, #f0e2c6, #b5a485 60%, #8f7a59);
++  border: 1px solid #e3d1b0;
++  box-shadow: 4px 5px 0 #554333, 6px 7px 0 #2c2119, 0 16px 28px #000a;
++  transition: box-shadow 430ms, border-color 430ms;
++}
++.cover { display: block; width: 100%; height: 100%; object-fit: contain; }
++/* MAT07: the glass covers only the margin, never obscuring or tinting artwork. */
++.sleeve::before {
++  content: "";
++  position: absolute;
++  inset: -9px;
++  border: 1px solid #d7dce0;
++  border-top-color: #f5f3ec;
++  border-right-color: #9cabaeb3;
++  box-shadow: inset 0 0 0 3px #d4e1df20, 0 0 0 3px #c5c9ca15, 0 0 18px #d1c4a62d;
++  background:
++    linear-gradient(115deg, #eeffff8c, #e2f5ff08 25%, transparent 45%) top/100% 3px no-repeat,
++    linear-gradient(180deg, #e9f5f58c, #aeced522, transparent) left/3px 100% no-repeat;
++  opacity: 0;
++  transition: opacity 460ms;
++  pointer-events: none;
++}
++.object[aria-pressed="true"] .sleeve::before { opacity: 1; }
++.object[data-slot="0"] .sleeve { box-shadow: 5px 6px 0 #5a4737, 7px 8px 0 #271b16, 0 27px 50px #000b, 0 0 45px #d6b07b20; }
++.object:hover .sleeve, .object:focus-visible .sleeve { border-color: #fff3dd; box-shadow: 0 0 0 2px #d4aa82, 0 20px 40px #000b; }
++.object:focus-visible { z-index: 9; }
++.objectYear {
++  display: inline-block;
++  position: relative;
++  font: 14px/1.4 DMMono, monospace;
++  letter-spacing: .05em;
++  margin-top: 13px;
++  color: #ead6bc;
++  text-shadow: 0 2px 5px #000;
++}
++.object[aria-pressed="true"] .objectYear { color: #ffe5dc; }
++.object[aria-pressed="true"] .objectYear::before {
++  content: "";
++  display: inline-block;
++  width: 6px;
++  height: 6px;
++  margin: 0 8px 2px 0;
++  background: var(--archive-red);
++  border-radius: 50%;
++  box-shadow: 0 0 6px #e94843;
++}
++/* F02: a single residual light trace emanates from the selected frame, not a loop. */
++.object[aria-pressed="true"] .sleeve::after {
++  content: "";
++  position: absolute;
++  inset: -8px;
++  border: 1px solid #d95247;
++  animation: resonance 860ms ease-out both;
++  pointer-events: none;
++}
++@keyframes resonance {
++  from { transform: scale(1); opacity: .74; }
++  to { transform: scale(1.12); opacity: 0; }
++}
++
++.details { grid-area: details; display: flex; flex-direction: column; justify-content: end; min-width: 0; padding-top: 32px; }
++.caption { min-height: 226px; display: flex; align-items: stretch; }
++.overview { align-self: center; padding: 19px 0 22px; border-top: 1px solid #74423b; width: 100%; }
++.range { font: 400 clamp(31px, 3vw, 53px)/1.1 Cormorant, serif; white-space: nowrap; }
++.overview p { max-width: 27ch; line-height: 1.55; color: var(--archive-muted); margin: 12px 0 0; }
++/* MAT05 archival exhibit label. The information is real data from lib/archivo. */
++.record {
++  position: relative;
++  width: 100%;
++  align-self: start;
++  padding: 21px 22px 19px;
++  color: var(--archive-ink);
++  background:
++    repeating-linear-gradient(0deg, #836b4920 0 1px, transparent 1px 5px),
++    linear-gradient(120deg, #f1e6d0, #d8c8a9);
++  border: 1px solid #efe4ca;
++  box-shadow: 0 3px 0 #7d6a4e, 0 10px 28px #0005;
++  animation: label-in 360ms ease-out both;
++}
++.record::before { content: ""; position: absolute; left: -1px; top: -1px; bottom: -1px; width: 4px; background: linear-gradient(90deg, #762522, #b83d37, #882422); }
++@keyframes label-in { from { opacity: .7; transform: translateY(5px); } to { opacity: 1; transform: none; } }
++.meta { font: 12px/1.3 DMMono, monospace; letter-spacing: .08em; text-transform: uppercase; color: #732f28; margin: 0 0 10px; }
++.recordYear { font-size: clamp(37px, 3.8vw, 62px); font-weight: 700; letter-spacing: -.065em; line-height: .98; display: block; }
++.record h3 { font: 400 clamp(27px, 2.9vw, 43px)/.98 Cormorant, serif; margin: 8px 0 16px; }
++.record dl { margin: 0; padding-top: 10px; border-top: 1px solid #8d72587a; display: flex; flex-wrap: wrap; gap: 12px 21px; }
++.record dl div { min-width: 0; }
++.record dt { color: #69533e; font: 12px/1.4 DMMono, monospace; }
++.record dd { font-size: 14px; font-weight: 700; margin: 2px 0 0; }
++
++.controls { display: flex; align-items: stretch; gap: 8px; margin-top: 19px; }
++.controls button { border: 1px solid #73524a; background: #191311; color: #f3e6d4; min-height: 46px; font-size: 13px; }
++.controls button:not(:disabled):hover { background: #62312b; border-color: #cd7d6a; }
++.controls button:disabled { opacity: .47; cursor: default; }
++.returnButton { flex: 1; text-align: left; padding-inline: 12px; white-space: nowrap; }
++.returnButton span { margin-right: 5px; }
++.stepper { display: flex; gap: 5px; }
++.stepper button { width: 46px; padding: 0; font-size: 20px; }
++.index {
++  grid-area: index;
++  display: flex;
++  align-items: center;
++  justify-content: space-between;
++  gap: 22px;
++  padding-top: 24px;
++  border-top: 1px solid #51362f;
++  margin-top: 30px;
++}
++.index p { color: var(--archive-muted); font-size: 14px; margin: 0; }
++.years { display: flex; flex: 1; max-width: 68%; gap: 8px; }
++.years button {
++  position: relative;
++  flex: 1;
++  min-width: 0;
++  min-height: 48px;
++  border: 1px solid #6b453c;
++  background: #1e1613;
++  color: #dcccb7;
++  font: 16px DMMono, monospace;
++  padding: 8px 5px;
++  transition: background 200ms, border-color 200ms;
++}
++.years button:hover { border-color: #e5ae96; background: #3a2420; }
++.years button[aria-pressed="true"] {
++  border-color: #df9783;
++  border-bottom: 3px solid #dd514a;
++  background: linear-gradient(145deg, #682c29, #351c1a);
++  color: #fff1df;
++}
++
++@media (max-width: 1120px) {
++  .exhibit { grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr); column-gap: 22px; }
++  .archive .heading h2 { font-size: clamp(40px, 4.4vw, 60px); }
++  .controls { flex-wrap: wrap; }
++}
++@media (max-width: 900px) {
++  .archive { scroll-margin-top: 0; }
++  .exhibit {
++    grid-template-columns: minmax(0, 1fr);
++    grid-template-rows: auto auto auto auto;
++    grid-template-areas: "heading" "stage" "details" "index";
++    gap: 22px;
++  }
++  .heading { padding-top: 0; }
++  .archive .heading h2 { font-size: clamp(44px, 9vw, 68px); }
++  .intro { max-width: none; margin-top: 12px; }
++  .stage { height: clamp(400px, 76vw, 610px); }
++  .details { padding-top: 0; justify-content: start; }
++  .caption { min-height: 0; }
++  .overview { padding: 0; border: none; }
++  .overview p { max-width: none; }
++  .record { max-width: 100%; }
++  .controls { margin-top: 16px; flex-wrap: nowrap; }
++  .index { align-items: start; flex-direction: column; gap: 10px; padding-top: 18px; margin-top: 0; }
++  .years { width: 100%; max-width: none; }
++}
++@media (max-width: 560px) {
++  .archive { padding-inline: 5%; }
++  .stage { height: clamp(380px, 103vw, 455px); }
++  .objects { perspective: 800px; }
++  .object[data-slot="0"] { --top: 72%; --w: 49%; --depth: 25px; }
++  .object[data-slot="1"] { --left: 82%; --top: 37%; --w: 29%; --depth: -13px; }
++  .object[data-slot="2"] { --top: 15%; --w: 26%; --depth: -68px; }
++  .object[data-slot="3"] { --left: 18%; --top: 37%; --w: 29%; --depth: -13px; }
++  .exhibit[data-view="detail"] .object[data-slot="0"] { --top: 71%; --w: 52%; --depth: 32px; }
++  .exhibit[data-view="detail"] .object[data-slot="1"] { --left: 83%; --top: 31%; --w: 28%; }
++  .exhibit[data-view="detail"] .object[data-slot="3"] { --left: 17%; --top: 31%; --w: 28%; }
++  .exhibit[data-view="detail"] .object[data-slot="2"] { --top: 15%; --w: 25%; }
++  .sleeve { padding: 3px; }
++  .sleeve::before { inset: -6px; }
++  .objectYear { margin-top: 9px; font-size: 13px; }
++  .orbit { top: 16%; bottom: 12%; left: 4%; right: 4%; transform: rotate(-3deg); }
++  .record { padding: 18px 19px; }
++  .recordYear { font-size: 46px; }
++  .record h3 { font-size: 33px; }
++}
++@media (prefers-reduced-motion: reduce) {
++  .archive *, .archive *::before, .archive *::after { transition: none !important; animation: none !important; }
++}
+-- 
+2.56.1
+
