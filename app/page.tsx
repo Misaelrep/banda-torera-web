@@ -1,5 +1,2 @@
-import ArchivoTorera from "@/components/archivo/ArchivoTorera";
-
-export default function Home() {
-  return <ArchivoTorera />;
-}
+import HomeTorera from "@/components/p01/HomeTorera";
+export default function Home() { return <HomeTorera />; }
