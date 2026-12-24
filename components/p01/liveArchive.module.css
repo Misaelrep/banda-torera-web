@@ -1,325 +1,475 @@
+/* H02.2 · El archivo vivo — revelación cinematográfica.
+   MAT05 papel de archivo (fundas, ficha) · MAT06 esmalte rojo (etiquetas, huella, índice)
+   MAT07 cristal óptico (solo en el disco revelado, sobre el margen) · MAT08 membrana acústica (fondo)
+   L01 claroscuro + L05 luz museográfica + L02 luz rasante en cantos. */
+
 .archive {
-  --archive-ink: #180f0d;
-  --archive-paper: #e5d7bd;
-  --archive-red: #c64a43;
-  --archive-muted: #c1b1a1;
-  padding: clamp(64px, 7vw, 108px) 5%;
-  scroll-margin-top: 90px;
-}
-
-/* H02: the visitor reads from the left and approaches a deeper space on the right. */
-.exhibit {
+  --ink: #180f0d;
+  --paper: #e9dcc3;
+  --red: #c64a43;
+  --enamel: #a3201f;
+  --muted: #c1b1a1;
+  --hdr: 80px;
   position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, .95fr) minmax(0, 2.2fr);
-  grid-template-rows: auto 1fr auto;
-  grid-template-areas: "heading stage" "details stage" "index index";
-  column-gap: clamp(20px, 3vw, 46px);
-  max-width: 1600px;
-  margin-inline: auto;
-  isolation: isolate;
+  height: 430svh;
+  background: #100d0c;
+  scroll-margin-top: 0;
 }
-.heading { grid-area: heading; padding-top: 10px; position: relative; }
-.kicker {
-  font-family: DMMono, monospace;
-  font-size: 12px;
-  letter-spacing: .13em;
-  text-transform: uppercase;
-  color: #e09a8b;
-  margin: 0 0 18px;
-}
-.archive .heading h2 { font-size: clamp(42px, 4.35vw, 68px); line-height: .96; letter-spacing: -.055em; }
-.intro { color: var(--archive-muted); max-width: 25ch; line-height: 1.5; margin: 20px 0 0; }
 
-/* MAT08: perforated acoustic weave, softly lit from above. The gallery stays in normal page flow. */
 .stage {
-  grid-area: stage;
-  position: relative;
-  min-width: 0;
-  height: clamp(510px, 43vw, 690px);
-  background:
-    radial-gradient(ellipse at 53% 28%, #b9987233, transparent 65%),
-    radial-gradient(ellipse at 46% 58%, #2b2520 0, #171310 54%, #0d0b0a 95%);
-  border: 1px solid #43332b;
-  box-shadow: inset 0 0 80px #080605a6, 0 18px 55px #0005;
+  --S: 400px;
+  --prot-x: 0px;
+  --prot-y: 0px;
+  --spot: 0;
+  --veil: 0.5;
+  position: sticky;
+  top: 0;
+  height: 100svh;
   overflow: hidden;
   isolation: isolate;
-}
-.stage::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-image: radial-gradient(circle, #c3ae8d80 .55px, #080705a0 1px, transparent 1.5px);
-  background-size: 4px 4px;
-  opacity: .24;
-  mask-image: linear-gradient(#000, #0009 58%, transparent 95%);
-  pointer-events: none;
-}
-/* L05 overhead museum light; L01 ambient chiaroscuro. No color treatment on art. */
-.light {
-  position: absolute;
-  inset: 0;
   background:
-    radial-gradient(ellipse at 50% 3%, #eccda54a, transparent 48%),
-    linear-gradient(116deg, transparent 18%, #f4d4a60a 38%, transparent 63%),
-    radial-gradient(ellipse at 50% 64%, transparent 32%, #0806058c 100%);
+    radial-gradient(ellipse 70% 55% at 50% 48%, #2a211c 0, #171210 58%, #0c0a09 100%);
+}
+
+/* MAT08: fine acoustic weave; absorbs light, never sits under text at full strength. */
+.membrane {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(circle, #c3ae8d70 0.55px, #080705a0 1px, transparent 1.5px);
+  background-size: 4px 4px;
+  opacity: 0.2;
+  mask-image: radial-gradient(ellipse 75% 70% at 55% 50%, #000 20%, transparent 85%);
   pointer-events: none;
 }
 .floor {
   position: absolute;
-  inset: 50% -15% -22%;
-  transform: perspective(360px) rotateX(46deg);
+  inset: 58% -20% -30%;
+  transform: perspective(420px) rotateX(52deg);
   transform-origin: center top;
   background:
-    radial-gradient(ellipse at 50% 2%, #7f5f3740, transparent 62%),
-    repeating-linear-gradient(90deg, transparent 0 73px, #d7bb9811 74px 75px),
-    repeating-linear-gradient(0deg, transparent 0 54px, #d7bb980d 55px 56px),
-    linear-gradient(#221a15, #0a0807);
-  border-top: 1px solid #94725029;
-  pointer-events: none;
-  opacity: .75;
-}
-/* C06: an oblique orbit is an orientation cue, not a moving carousel track. */
-.orbit {
-  position: absolute;
-  left: 7%;
-  right: 7%;
-  top: 24%;
-  bottom: 11%;
-  border-radius: 50%;
-  border: 1px solid #ba66554f;
-  transform: rotate(-6deg);
+    radial-gradient(ellipse at 45% 0%, #6e4f3238, transparent 60%),
+    repeating-linear-gradient(90deg, transparent 0 79px, #d7bb980e 80px 81px),
+    linear-gradient(#1d1612, #0a0807 70%);
+  opacity: 0.85;
   pointer-events: none;
 }
-.orbit span:first-child { position: absolute; inset: 12% 7%; border: 1px solid #d9bda022; border-radius: 50%; }
-.orbit span:last-child {
+/* L05: museum light focused on where the protagonist will stand. */
+.spot {
   position: absolute;
-  width: 23%;
-  height: 1px;
-  bottom: 3%;
-  left: 39%;
-  background: linear-gradient(90deg, transparent, #b8453d, #f39a82, #b8453d, transparent);
-  box-shadow: 0 0 8px #aa342e86;
+  inset: 0;
+  opacity: var(--spot);
+  will-change: opacity;
+  background:
+    radial-gradient(
+      calc(var(--S) * 1.15) calc(var(--S) * 1.05) at calc(50% + var(--prot-x)) calc(50% + var(--prot-y)),
+      #f0cfa233 0,
+      #d4a8731a 42%,
+      transparent 72%
+    ),
+    linear-gradient(
+      172deg,
+      transparent 0 calc(50% + var(--prot-x) - var(--S) * 0.4),
+      transparent 100%
+    );
+  pointer-events: none;
 }
-.objects { position: absolute; inset: 0; perspective: 1100px; }
-.object {
-  --depth: 0px;
-  --left: 50%;
-  --top: 50%;
-  --w: 30%;
+/* L01: claroscuro veil above the objects, below the interface. */
+.veil {
   position: absolute;
-  z-index: var(--layer);
-  top: var(--top);
-  left: var(--left);
-  width: var(--w);
-  display: block;
+  inset: 0;
+  z-index: 2;
+  opacity: var(--veil);
+  background: radial-gradient(ellipse 62% 60% at calc(50% + var(--prot-x) * 0.5) 50%, transparent 30%, #070505 100%);
+  will-change: opacity;
+  pointer-events: none;
+}
+
+.viewport {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  perspective: var(--persp, 1200px);
+  perspective-origin: 50% 50%;
+}
+.world {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  visibility: hidden;
+  pointer-events: none;
+}
+.stage[data-ready] .world { visibility: visible; }
+
+.obj {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--S);
+  height: var(--S);
+  margin: calc(var(--S) / -2) 0 0 calc(var(--S) / -2);
   padding: 0;
-  color: var(--archive-paper);
-  background: none;
   border: 0;
-  transform: translate(-50%, -50%) translateZ(var(--depth));
-  transition:
-    left 780ms cubic-bezier(.2,.75,.2,1),
-    top 780ms cubic-bezier(.2,.75,.2,1),
-    width 780ms cubic-bezier(.2,.75,.2,1),
-    transform 780ms cubic-bezier(.2,.75,.2,1);
+  background: none;
+  color: inherit;
+  transform-style: preserve-3d;
+  will-change: transform;
+  --shade: 0.5;
+  --glass: 0;
+}
+.shade {
+  position: absolute;
+  inset: 0;
+  background: #0b0807;
+  opacity: var(--shade);
+  will-change: opacity;
+  pointer-events: none;
+}
+
+/* Historic sleeves: the original cover, intact, on a paper sleeve (MAT05). */
+.cover {
+  pointer-events: auto;
+  cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  outline-offset: 6px;
 }
-/* C05: four distinct depth/scale levels with the largest object in front.
-   A stable DOM node per album performs the shared-object transition (TR02). */
-.object[data-slot="0"] { --left: 50%; --top: 65%; --w: 35%; --depth: 63px; --layer: 6; }
-.object[data-slot="1"] { --left: 82%; --top: 42%; --w: 21%; --depth: -20px; --layer: 4; }
-.object[data-slot="2"] { --left: 50%; --top: 20%; --w: 17%; --depth: -100px; --layer: 2; }
-.object[data-slot="3"] { --left: 18%; --top: 42%; --w: 21%; --depth: -20px; --layer: 4; }
-.exhibit[data-view="detail"] .object[data-slot="0"] { --top: 65%; --w: 39%; --depth: 92px; }
-.exhibit[data-view="detail"] .object[data-slot="1"] { --left: 84%; --top: 38%; --w: 19%; }
-.exhibit[data-view="detail"] .object[data-slot="3"] { --left: 16%; --top: 38%; --w: 19%; }
-.exhibit[data-view="detail"] .object[data-slot="2"] { --top: 17%; --w: 15%; }
-
-.sleeve {
-  position: relative;
+.front,
+.back,
+.paper {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+}
+.front {
+  background: #e3d3b5;
+  box-shadow: 0 calc(var(--S) * 0.06) calc(var(--S) * 0.12) #000c;
+}
+.art {
   display: block;
-  aspect-ratio: 1;
-  padding: 5px;
-  /* MAT05 and L02: the rough paper edge catches a lateral light. */
-  background:
-    repeating-linear-gradient(100deg, #5e482416 0 1px, transparent 1px 3px),
-    linear-gradient(140deg, #f0e2c6, #b5a485 60%, #8f7a59);
-  border: 1px solid #e3d1b0;
-  box-shadow: 4px 5px 0 #554333, 6px 7px 0 #2c2119, 0 16px 28px #000a;
-  transition: box-shadow 430ms, border-color 430ms;
-}
-.cover { display: block; width: 100%; height: 100%; object-fit: contain; }
-/* MAT07: the glass covers only the margin, never obscuring or tinting artwork. */
-.sleeve::before {
-  content: "";
-  position: absolute;
-  inset: -9px;
-  border: 1px solid #d7dce0;
-  border-top-color: #f5f3ec;
-  border-right-color: #9cabaeb3;
-  box-shadow: inset 0 0 0 3px #d4e1df20, 0 0 0 3px #c5c9ca15, 0 0 18px #d1c4a62d;
-  background:
-    linear-gradient(115deg, #eeffff8c, #e2f5ff08 25%, transparent 45%) top/100% 3px no-repeat,
-    linear-gradient(180deg, #e9f5f58c, #aeced522, transparent) left/3px 100% no-repeat;
-  opacity: 0;
-  transition: opacity 460ms;
-  pointer-events: none;
-}
-.object[aria-pressed="true"] .sleeve::before { opacity: 1; }
-.object[data-slot="0"] .sleeve { box-shadow: 5px 6px 0 #5a4737, 7px 8px 0 #271b16, 0 27px 50px #000b, 0 0 45px #d6b07b20; }
-.object:hover .sleeve, .object:focus-visible .sleeve { border-color: #fff3dd; box-shadow: 0 0 0 2px #d4aa82, 0 20px 40px #000b; }
-.object:focus-visible { z-index: 9; }
-.objectYear {
-  display: inline-block;
-  position: relative;
-  font: 14px/1.4 DMMono, monospace;
-  letter-spacing: .05em;
-  margin-top: 13px;
-  color: #ead6bc;
-  text-shadow: 0 2px 5px #000;
-}
-.object[aria-pressed="true"] .objectYear { color: #ffe5dc; }
-.object[aria-pressed="true"] .objectYear::before {
-  content: "";
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin: 0 8px 2px 0;
-  background: var(--archive-red);
-  border-radius: 50%;
-  box-shadow: 0 0 6px #e94843;
-}
-/* F02: a single residual light trace emanates from the selected frame, not a loop. */
-.object[aria-pressed="true"] .sleeve::after {
-  content: "";
-  position: absolute;
-  inset: -8px;
-  border: 1px solid #d95247;
-  animation: resonance 860ms ease-out both;
-  pointer-events: none;
-}
-@keyframes resonance {
-  from { transform: scale(1); opacity: .74; }
-  to { transform: scale(1.12); opacity: 0; }
-}
-
-.details { grid-area: details; display: flex; flex-direction: column; justify-content: end; min-width: 0; padding-top: 32px; }
-.caption { min-height: 226px; display: flex; align-items: stretch; }
-.overview { align-self: center; padding: 19px 0 22px; border-top: 1px solid #74423b; width: 100%; }
-.range { font: 400 clamp(31px, 3vw, 53px)/1.1 Cormorant, serif; white-space: nowrap; }
-.overview p { max-width: 27ch; line-height: 1.55; color: var(--archive-muted); margin: 12px 0 0; }
-/* MAT05 archival exhibit label. The information is real data from lib/archivo. */
-.record {
-  position: relative;
   width: 100%;
-  align-self: start;
-  padding: 21px 22px 19px;
-  color: var(--archive-ink);
-  background:
-    repeating-linear-gradient(0deg, #836b4920 0 1px, transparent 1px 5px),
-    linear-gradient(120deg, #f1e6d0, #d8c8a9);
-  border: 1px solid #efe4ca;
-  box-shadow: 0 3px 0 #7d6a4e, 0 10px 28px #0005;
-  animation: label-in 360ms ease-out both;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
 }
-.record::before { content: ""; position: absolute; left: -1px; top: -1px; bottom: -1px; width: 4px; background: linear-gradient(90deg, #762522, #b83d37, #882422); }
-@keyframes label-in { from { opacity: .7; transform: translateY(5px); } to { opacity: 1; transform: none; } }
-.meta { font: 12px/1.3 DMMono, monospace; letter-spacing: .08em; text-transform: uppercase; color: #732f28; margin: 0 0 10px; }
-.recordYear { font-size: clamp(37px, 3.8vw, 62px); font-weight: 700; letter-spacing: -.065em; line-height: .98; display: block; }
-.record h3 { font: 400 clamp(27px, 2.9vw, 43px)/.98 Cormorant, serif; margin: 8px 0 16px; }
-.record dl { margin: 0; padding-top: 10px; border-top: 1px solid #8d72587a; display: flex; flex-wrap: wrap; gap: 12px 21px; }
-.record dl div { min-width: 0; }
-.record dt { color: #69533e; font: 12px/1.4 DMMono, monospace; }
-.record dd { font-size: 14px; font-weight: 700; margin: 2px 0 0; }
+.back,
+.paper {
+  background:
+    repeating-linear-gradient(100deg, #5e482414 0 1px, transparent 1px 3px),
+    linear-gradient(138deg, #efe2c7, #c9b693 58%, #9a845f);
+  box-shadow: inset 0 0 0 1px #f4e7cc66;
+}
+.back { transform: rotateY(180deg) translateZ(1px); }
+/* archive inner sleeve: paper with the centre window */
+.paper::before {
+  content: "";
+  position: absolute;
+  inset: 34%;
+  border-radius: 50%;
+  background: radial-gradient(circle, #a3201f 0 34%, #120d0b 36% 100%);
+  box-shadow: inset 0 2px 6px #000c, 0 0 0 1px #8c78587a;
+}
+.paper::after {
+  content: "";
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 9%;
+  height: 1px;
+  background: #8b734f66;
+  box-shadow: 0 6px 0 #8b734f40, 0 12px 0 #8b734f2a;
+}
+/* L02: the sleeve's edge catches the grazing light */
+.spine {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 5px;
+  height: 100%;
+  transform-origin: right center;
+  transform: rotateY(90deg);
+  background: linear-gradient(#f6ead2, #b9a37c 55%, #6f5c40);
+}
 
-.controls { display: flex; align-items: stretch; gap: 8px; margin-top: 19px; }
-.controls button { border: 1px solid #73524a; background: #191311; color: #f3e6d4; min-height: 46px; font-size: 13px; }
-.controls button:not(:disabled):hover { background: #62312b; border-color: #cd7d6a; }
-.controls button:disabled { opacity: .47; cursor: default; }
-.returnButton { flex: 1; text-align: left; padding-inline: 12px; white-space: nowrap; }
-.returnButton span { margin-right: 5px; }
-.stepper { display: flex; gap: 5px; }
-.stepper button { width: 46px; padding: 0; font-size: 20px; }
-.index {
-  grid-area: index;
+/* Vinyl: grooves, enamel-red label (MAT06), a rim seen as the disc turns. */
+.disc { pointer-events: none; }
+.vinyl,
+.vinylBack {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  background:
+    radial-gradient(circle, #0c0b0a 0 2.2%, var(--enamel) 2.6% 15.5%, #5b1110 16% 16.6%, transparent 17.2%),
+    repeating-radial-gradient(circle, #121110 0 1.3px, #1d1a19 1.7px 2.8px),
+    #0d0c0b;
+  box-shadow: inset 0 0 0 1px #34302d, inset 0 0 0 calc(var(--S) * 0.035) #0a0909;
+}
+.vinyl::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(from 28deg, transparent 0 12%, #ffffff1c 17%, transparent 24% 58%, #ffffff14 64%, transparent 71%);
+}
+.vinylBack {
+  transform: translateZ(-3px);
+  filter: brightness(0.55);
+}
+
+/* MAT07: optical glass only frames the revealed sleeve; it never tints or covers the art. */
+.glass {
+  position: absolute;
+  inset: -12px;
+  opacity: var(--glass);
+  will-change: opacity;
+  border: 1px solid #dfe5e6cc;
+  border-top-color: #fbf8f0;
+  border-right-color: #a2b1b4aa;
+  box-shadow: inset 0 0 0 4px #d4e1df14, 0 0 0 1px #c5c9ca22, 0 0 26px #d9c4a033;
+  -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  padding: 11px;
+  background:
+    linear-gradient(115deg, #f4ffff99, #e2f5ff10 30%, transparent 48%) top / 100% 11px no-repeat,
+    linear-gradient(180deg, #ecf8f899, #aeced522 40%, transparent) left / 11px 100% no-repeat,
+    linear-gradient(0deg, #00000055, transparent) bottom / 100% 11px no-repeat;
+  pointer-events: none;
+}
+/* F02: residual enamel trace after the reveal, once. */
+.echo {
+  position: absolute;
+  inset: -14px;
+  border: 1px solid #e0574c;
+  box-shadow: 0 0 14px #c6372f66;
+  opacity: 0;
+  pointer-events: none;
+}
+.cover:focus-visible { outline: none; }
+.cover:focus-visible .front { outline: 2px solid #f2c7a5; outline-offset: 16px; }
+
+/* ---------- interface ---------- */
+.heading {
+  position: absolute;
+  z-index: 3;
+  top: calc(var(--hdr) + clamp(22px, 4vh, 44px));
+  left: 5%;
+  max-width: 30ch;
+  pointer-events: none;
+}
+.kicker {
+  font-family: DMMono, monospace;
+  font-size: 12px;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: #e09a8b;
+  margin: 0 0 12px;
+}
+.archive .heading h2 {
+  font-size: clamp(34px, 3.3vw, 54px);
+  line-height: 1;
+  letter-spacing: -0.05em;
+  text-shadow: 0 2px 24px #000;
+}
+.intro {
+  color: var(--muted);
+  line-height: 1.5;
+  margin: 12px 0 0;
+  max-width: 26ch;
+}
+
+/* MAT05 record card: appears only once the composition is still. */
+.ficha {
+  position: absolute;
+  z-index: 3;
+  left: max(calc(50% + var(--prot-x) + var(--S) / 2 + 48px), 59%);
+  top: calc(50% + var(--prot-y));
+  translate: 0 -50%;
+  width: min(400px, 30vw);
+  padding: 22px 24px 18px;
+  color: var(--ink);
+  background:
+    repeating-linear-gradient(0deg, #836b491c 0 1px, transparent 1px 5px),
+    linear-gradient(120deg, #f2e7d1, #dccdaf);
+  border: 1px solid #efe4ca;
+  box-shadow: 0 3px 0 #7d6a4e, 0 22px 50px #000a;
+  visibility: hidden;
+}
+.ficha::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: -1px;
+  bottom: -1px;
+  width: 4px;
+  background: linear-gradient(90deg, #762522, #b83d37, #882422);
+}
+.meta {
+  font: 12px/1.3 DMMono, monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #732f28;
+  margin: 0 0 10px;
+}
+.recordYear {
+  display: block;
+  font-size: clamp(36px, 3.4vw, 56px);
+  font-weight: 700;
+  letter-spacing: -0.065em;
+  line-height: 0.98;
+}
+.ficha h3 {
+  font: 400 clamp(28px, 2.6vw, 40px) / 1 Cormorant, serif;
+  margin: 8px 0 16px;
+  outline: none;
+}
+.ficha h3:focus-visible { outline: 2px solid #8c2526; outline-offset: 4px; }
+.ficha dl {
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid #8d72587a;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+}
+.ficha dt { color: #69533e; font: 12px/1.4 DMMono, monospace; }
+.ficha dd { font-size: 14px; font-weight: 700; margin: 2px 0 0; }
+.source {
+  margin: 14px 0 0;
+  font: 12px/1.4 DMMono, monospace;
+  color: #69533e;
+}
+.stepper {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  display: flex;
+  gap: 6px;
+}
+.stepper button {
+  width: 40px;
+  height: 40px;
+  border: 1px solid #8d7258;
+  background: #f4ead6;
+  color: var(--ink);
+  font-size: 18px;
+}
+.stepper button:hover { background: #7a2723; border-color: #7a2723; color: #fff3e8; }
+.archive .stepper button:focus-visible { outline: 2px solid #8c2526; outline-offset: 2px; }
+
+.dock {
+  position: absolute;
+  z-index: 3;
+  left: 5%;
+  right: 5%;
+  bottom: clamp(18px, 3.5vh, 34px);
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 20px;
+}
+.index { display: flex; gap: 8px; }
+.index button {
+  min-width: 76px;
+  min-height: 46px;
+  padding: 8px 10px;
+  border: 0;
+  border-bottom: 1px solid #6b453c;
+  background: transparent;
+  color: #cbbba6;
+  font: 16px DMMono, monospace;
+  text-align: left;
+  transition: color 200ms, border-color 200ms;
+}
+.index button:hover { color: #fff1df; border-color: #e5ae96; }
+.index button[aria-pressed="true"] { color: #fff1df; border-bottom: 2px solid var(--red); }
+.cues {
+  position: relative;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 22px;
-  padding-top: 24px;
-  border-top: 1px solid #51362f;
-  margin-top: 30px;
+  justify-content: end;
+  gap: 18px;
+  min-height: 46px;
+  text-align: right;
 }
-.index p { color: var(--archive-muted); font-size: 14px; margin: 0; }
-.years { display: flex; flex: 1; max-width: 68%; gap: 8px; }
-.years button {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-  min-height: 48px;
-  border: 1px solid #6b453c;
-  background: #1e1613;
-  color: #dcccb7;
-  font: 16px DMMono, monospace;
-  padding: 8px 5px;
-  transition: background 200ms, border-color 200ms;
+.scrollHint,
+.orbitHint {
+  margin: 0;
+  font-size: 13px;
+  color: #c4b5a7;
 }
-.years button:hover { border-color: #e5ae96; background: #3a2420; }
-.years button[aria-pressed="true"] {
-  border-color: #df9783;
-  border-bottom: 3px solid #dd514a;
-  background: linear-gradient(145deg, #682c29, #351c1a);
-  color: #fff1df;
+.scrollHint span { margin-left: 6px; }
+.orbitHint { visibility: hidden; }
+.skip {
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 1px solid #8f4841;
+  background: #120e0dcc;
+  color: #f3e6d4;
+  font-size: 13px;
+}
+.skip:hover { background: #62312b; border-color: #cd7d6a; }
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.stageTag {
+  position: absolute;
+  z-index: 4;
+  top: calc(var(--hdr) + 14px);
+  right: 5%;
+  padding: 5px 8px;
+  font: 11px DMMono, monospace;
+  letter-spacing: 0.08em;
+  color: #f1d9c9;
+  background: #00000080;
+  border: 1px solid #7a3a33;
 }
 
-@media (max-width: 1120px) {
-  .exhibit { grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr); column-gap: 22px; }
-  .archive .heading h2 { font-size: clamp(40px, 4.4vw, 60px); }
-  .controls { flex-wrap: wrap; }
+/* ---------- mobile ---------- */
+@media (max-width: 800px) {
+  .archive { --hdr: 0px; height: 380svh; }
 }
-@media (max-width: 900px) {
-  .archive { scroll-margin-top: 0; }
-  .exhibit {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto auto auto;
-    grid-template-areas: "heading" "stage" "details" "index";
-    gap: 22px;
+@media (max-width: 760px) {
+  .heading { top: 22px; }
+  .archive .heading h2 { font-size: clamp(30px, 8.6vw, 40px); }
+  .intro { font-size: 14px; margin-top: 8px; }
+  .ficha {
+    left: 5%;
+    right: 5%;
+    width: auto;
+    top: calc(50% + var(--prot-y) + var(--S) / 2 + 26px);
+    translate: none;
+    padding: 12px 14px 11px;
   }
-  .heading { padding-top: 0; }
-  .archive .heading h2 { font-size: clamp(44px, 9vw, 68px); }
-  .intro { max-width: none; margin-top: 12px; }
-  .stage { height: clamp(400px, 76vw, 610px); }
-  .details { padding-top: 0; justify-content: start; }
-  .caption { min-height: 0; }
-  .overview { padding: 0; border: none; }
-  .overview p { max-width: none; }
-  .record { max-width: 100%; }
-  .controls { margin-top: 16px; flex-wrap: nowrap; }
-  .index { align-items: start; flex-direction: column; gap: 10px; padding-top: 18px; margin-top: 0; }
-  .years { width: 100%; max-width: none; }
+  .meta { font-size: 10px; margin-bottom: 4px; }
+  .recordYear { font-size: 26px; }
+  .ficha h3 { font-size: 24px; margin: 2px 0 8px; padding-right: 92px; }
+  .ficha dl { padding-top: 6px; gap: 4px 18px; }
+  .ficha dd { font-size: 13px; }
+  .source { margin-top: 6px; font-size: 10px; }
+  .stepper { right: 12px; top: 12px; bottom: auto; }
+  .dock { flex-direction: column-reverse; align-items: stretch; gap: 8px; bottom: 14px; }
+  .index { justify-content: space-between; }
+  .index button { flex: 1; min-width: 0; font-size: 15px; }
+  .cues { justify-content: space-between; min-height: 0; }
+  .scrollHint,
+  .orbitHint { font-size: 12px; }
+  .orbitHint { display: none; }
+  .skip { margin-left: auto; min-height: 40px; padding: 8px 12px; font-size: 12px; }
+  .glass { inset: -8px; padding: 7px; }
+  .echo { inset: -10px; }
 }
-@media (max-width: 560px) {
-  .archive { padding-inline: 5%; }
-  .stage { height: clamp(380px, 103vw, 455px); }
-  .objects { perspective: 800px; }
-  .object[data-slot="0"] { --top: 72%; --w: 49%; --depth: 25px; }
-  .object[data-slot="1"] { --left: 82%; --top: 37%; --w: 29%; --depth: -13px; }
-  .object[data-slot="2"] { --top: 15%; --w: 26%; --depth: -68px; }
-  .object[data-slot="3"] { --left: 18%; --top: 37%; --w: 29%; --depth: -13px; }
-  .exhibit[data-view="detail"] .object[data-slot="0"] { --top: 71%; --w: 52%; --depth: 32px; }
-  .exhibit[data-view="detail"] .object[data-slot="1"] { --left: 83%; --top: 31%; --w: 28%; }
-  .exhibit[data-view="detail"] .object[data-slot="3"] { --left: 17%; --top: 31%; --w: 28%; }
-  .exhibit[data-view="detail"] .object[data-slot="2"] { --top: 15%; --w: 25%; }
-  .sleeve { padding: 3px; }
-  .sleeve::before { inset: -6px; }
-  .objectYear { margin-top: 9px; font-size: 13px; }
-  .orbit { top: 16%; bottom: 12%; left: 4%; right: 4%; transform: rotate(-3deg); }
-  .record { padding: 18px 19px; }
-  .recordYear { font-size: 46px; }
-  .record h3 { font-size: 33px; }
+
+/* ---------- reduced motion: same composition, no travel ---------- */
+.archive[data-mode="static"] { height: auto; }
+.archive[data-mode="static"] .stage {
+  position: relative;
+  height: max(100svh, 720px);
 }
 @media (prefers-reduced-motion: reduce) {
-  .archive *, .archive *::before, .archive *::after { transition: none !important; animation: none !important; }
+  .archive *,
+  .archive *::before,
+  .archive *::after { transition: none !important; animation: none !important; }
 }

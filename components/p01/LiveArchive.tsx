@@ -1,136 +1,278 @@
 "use client";
 
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import Image from "next/image";
 import { archive } from "@/lib/archivo";
+import { SCENE_OBJECTS, createArchiveScene, type ArchiveScene, type StageId } from "./archive/archiveScene";
 import styles from "./liveArchive.module.css";
 
 const count = archive.length;
+const stageNames: Record<StageId, string> = {
+  s01: "Archivo latente",
+  s02: "Descomposición",
+  s03: "Aproximación",
+  s04: "Alineación",
+  s05: "Revelación",
+  s06: "Continuidad",
+};
 
+/* H02.2 · El archivo vivo — la portada es el resultado del descubrimiento. */
 export default function LiveArchive() {
-  const [selected, setSelected] = useState<number | null>(null);
-  const archiveHeading = useRef<HTMLHeadingElement>(null);
-  const entry = selected === null ? null : archive[selected];
-  const anchor = selected ?? 0;
+  const [selected, setSelected] = useState(0);
+  const [stage, setStage] = useState<StageId>("s01");
+  const [mode, setMode] = useState<"motion" | "static">("motion");
+  const [review, setReview] = useState(false);
+  const sectionRef = useRef<HTMLElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const worldRef = useRef<HTMLDivElement>(null);
+  const fichaRef = useRef<HTMLElement>(null);
+  const fichaTitleRef = useRef<HTMLHeadingElement>(null);
+  const sceneRef = useRef<ArchiveScene | null>(null);
+  const entry = archive[selected];
 
-  function select(index: number) {
-    setSelected((index + count) % count);
-  }
+  useEffect(() => {
+    const section = sectionRef.current!;
+    const stageEl = stageRef.current!;
+    const world = worldRef.current!;
+    const ficha = fichaRef.current!;
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let scene: ArchiveScene | null = null;
+    let raf = 0;
+    let timer = 0;
+    let lastW = 0;
+    let lastH = 0;
 
-  function returnToArchive() {
-    if (selected === null) return;
-    setSelected(null);
-    // Explicit return: restore the overview and its visible keyboard entry point.
-    // Native focus brings the heading into view only if necessary; no scroll lock.
-    archiveHeading.current?.focus();
+    const start = () => {
+      const reduced = media.matches;
+      setMode(reduced ? "static" : "motion");
+      scene?.destroy();
+      const current = createArchiveScene({
+        section,
+        stage: stageEl,
+        world,
+        ficha,
+        reduced,
+        onStage: setStage,
+        onSwap: setSelected,
+      });
+      scene = current;
+      sceneRef.current = current;
+      // the layout switch (static <-> sticky) must reach the DOM before measuring
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        setReview(new URLSearchParams(window.location.search).has("revision"));
+        current.build();
+        lastW = window.innerWidth;
+        lastH = window.innerHeight;
+      });
+    };
+    const onResize = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        // ignore the mobile toolbar showing/hiding; rebuild on real layout changes
+        if (window.innerWidth === lastW && Math.abs(window.innerHeight - lastH) < 120) return;
+        lastW = window.innerWidth;
+        lastH = window.innerHeight;
+        if (scene && !scene.busy) scene.build();
+      }, 160);
+    };
+
+    start();
+    media.addEventListener("change", start);
+    window.addEventListener("resize", onResize);
+    return () => {
+      media.removeEventListener("change", start);
+      window.removeEventListener("resize", onResize);
+      window.clearTimeout(timer);
+      cancelAnimationFrame(raf);
+      scene?.destroy();
+      sceneRef.current = null;
+    };
+  }, []);
+
+  const focusRecord = useCallback(() => {
+    requestAnimationFrame(() => fichaTitleRef.current?.focus({ preventScroll: true }));
+  }, []);
+
+  const select = useCallback(
+    (index: number, focus = false) => {
+      const scene = sceneRef.current;
+      const album = (index + count) % count;
+      if (!scene) return;
+      if (scene.stageNow === "s06" || mode === "static") scene.recompose(album);
+      else scene.jumpToEnd(album);
+      if (focus) focusRecord();
+    },
+    [focusRecord, mode],
+  );
+
+  function skip() {
+    sceneRef.current?.jumpToEnd(selected);
+    focusRecord();
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
-    if (event.key === "Escape" && selected !== null) {
+    if (stage !== "s06") return;
+    if (event.key === "ArrowRight") {
       event.preventDefault();
-      returnToArchive();
+      select(selected + 1);
+    } else if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      select(selected - 1);
     }
   }
 
   return (
     <section
       id="historia"
+      ref={sectionRef}
       className={styles.archive}
+      data-stage={stage}
+      data-mode={mode}
       aria-labelledby="archive-title"
       onKeyDown={onKeyDown}
     >
-      <div className={styles.exhibit} data-view={entry ? "detail" : "archive"}>
-        <div className={styles.heading}>
-          <p className={styles.kicker}>El archivo vivo</p>
-          <h2 id="archive-title" ref={archiveHeading} tabIndex={-1}>La memoria<br />que suena.</h2>
-          <p className={styles.intro}>Cuatro discos. Una historia que sigue sonando.</p>
-        </div>
+      <div className={styles.stage} ref={stageRef}>
+        <div className={styles.membrane} aria-hidden="true" />
+        <div className={styles.floor} aria-hidden="true" />
+        <div className={styles.spot} aria-hidden="true" />
 
-        <div className={styles.stage} role="group" aria-label="Exposición de portadas">
-          <div className={styles.light} aria-hidden="true" />
-          <div className={styles.floor} aria-hidden="true" />
-          <div className={styles.orbit} aria-hidden="true">
-            <span />
-            <span />
-          </div>
-          <div className={styles.objects}>
-            {archive.map((album, index) => {
-              const slot = (index - anchor + count) % count;
-              const active = selected === index;
+        <div className={styles.viewport} role="group" aria-label="Exposición de discos del archivo">
+          <div className={styles.world} ref={worldRef}>
+            {SCENE_OBJECTS.map((o) => {
+              if (o.kind === "cover") {
+                const album = archive[o.album!];
+                const size = album.year === "2000" ? 640 : 1200;
+                return (
+                  <button
+                    key={o.id}
+                    type="button"
+                    data-obj={o.id}
+                    className={`${styles.obj} ${styles.cover}`}
+                    tabIndex={-1}
+                    aria-label={`Ver ${album.year}: ${album.title}`}
+                    aria-pressed={selected === o.album}
+                    onClick={() => select(o.album!)}
+                  >
+                    <span className={styles.front}>
+                      <Image
+                        src={album.image}
+                        alt=""
+                        width={size}
+                        height={size}
+                        unoptimized
+                        draggable={false}
+                        loading="eager"
+                        className={styles.art}
+                      />
+                      <span className={styles.shade} />
+                      <span className={styles.glass} />
+                      <span className={styles.echo} data-echo="" />
+                    </span>
+                    <span className={styles.back} />
+                    <span className={styles.spine} />
+                  </button>
+                );
+              }
+              if (o.kind === "sleeve") {
+                return (
+                  <div key={o.id} data-obj={o.id} className={`${styles.obj} ${styles.sleeve}`} aria-hidden="true">
+                    <span className={styles.paper}>
+                      <span className={styles.shade} />
+                    </span>
+                    <span className={styles.back} />
+                    <span className={styles.spine} />
+                  </div>
+                );
+              }
               return (
-                <button
-                  key={album.year}
-                  className={styles.object}
-                  type="button"
-                  data-slot={slot}
-                  aria-label={`Explorar ${album.title}, ${album.year}`}
-                  aria-pressed={active}
-                  onClick={() => select(index)}
-                >
-                  <span className={styles.sleeve}>
-                    <Image
-                      src={album.image}
-                      alt=""
-                      width={album.year === "2000" ? 640 : 1200}
-                      height={album.year === "2000" ? 640 : 1200}
-                      unoptimized
-                      draggable={false}
-                      className={styles.cover}
-                    />
+                <div key={o.id} data-obj={o.id} className={`${styles.obj} ${styles.disc}`} aria-hidden="true">
+                  <span className={styles.vinylBack} />
+                  <span className={styles.vinyl}>
+                    <span className={styles.shade} />
                   </span>
-                  <span className={styles.objectYear}>{album.year}</span>
-                </button>
+                </div>
               );
             })}
           </div>
         </div>
+        <div className={styles.veil} aria-hidden="true" />
 
-        <div className={styles.details}>
-          <div className={styles.caption} aria-live="polite" aria-atomic="true">
-            {entry ? (
-              <div className={styles.record} key={entry.year}>
-                <p className={styles.meta}>Ficha del disco</p>
-                <span className={styles.recordYear}>{entry.year}</span>
-                <h3>{entry.title}</h3>
-                <dl>
-                  <div><dt>Sello</dt><dd>{entry.label}</dd></div>
-                  {entry.catalog && <div><dt>Catálogo</dt><dd>{entry.catalog}</dd></div>}
-                </dl>
-              </div>
-            ) : (
-              <div className={styles.overview}>
-                <span className={styles.range}>1998 — 2001</span>
-                <p>Selecciona una portada para acercarte a su historia.</p>
-              </div>
-            )}
-          </div>
-          <div className={styles.controls} role="group" aria-label="Controles del archivo">
-            <button type="button" className={styles.returnButton} onClick={returnToArchive} disabled={!entry}>
-              <span aria-hidden="true">↶</span> Volver al archivo
-            </button>
-            <div className={styles.stepper}>
-              <button type="button" aria-label="Disco anterior" disabled={!entry} onClick={() => select(anchor - 1)}>←</button>
-              <button type="button" aria-label="Disco siguiente" disabled={!entry} onClick={() => select(anchor + 1)}>→</button>
-            </div>
-          </div>
+        <div className={styles.heading}>
+          <p className={styles.kicker}>El archivo vivo</p>
+          <h2 id="archive-title">La memoria que suena.</h2>
+          <p className={styles.intro} data-intro="">
+            Cuatro discos. Una historia que sigue sonando.
+          </p>
         </div>
 
-        <div className={styles.index} role="group" aria-label="Índice del archivo por año">
-          <p>Explorar por año</p>
-          <div className={styles.years}>
+        <article className={styles.ficha} ref={fichaRef} aria-labelledby="ficha-title">
+          <div aria-live="polite" aria-atomic="true">
+            <p className={styles.meta}>Ficha del disco</p>
+            <span className={styles.recordYear}>{entry.year}</span>
+            <h3 id="ficha-title" ref={fichaTitleRef} tabIndex={-1}>
+              {entry.title}
+            </h3>
+            <dl>
+              <div>
+                <dt>Sello</dt>
+                <dd>{entry.label}</dd>
+              </div>
+              {entry.catalog && (
+                <div>
+                  <dt>Catálogo</dt>
+                  <dd>{entry.catalog}</dd>
+                </div>
+              )}
+            </dl>
+            <p className={styles.source}>Portada original del archivo</p>
+          </div>
+          <div className={styles.stepper} role="group" aria-label="Recorrer el archivo">
+            <button type="button" aria-label="Disco anterior" onClick={() => select(selected - 1)}>
+              ←
+            </button>
+            <button type="button" aria-label="Disco siguiente" onClick={() => select(selected + 1)}>
+              →
+            </button>
+          </div>
+        </article>
+
+        <div className={styles.dock}>
+          <div className={styles.index} role="group" aria-label="Índice del archivo por año">
             {archive.map((album, index) => (
               <button
                 key={album.year}
                 type="button"
-                aria-label={`Seleccionar ${album.year}: ${album.title}`}
+                aria-label={`${album.year}: ${album.title}`}
                 aria-pressed={selected === index}
-                onClick={() => select(index)}
+                onClick={() => select(index, true)}
               >
                 {album.year}
               </button>
             ))}
           </div>
+          <div className={styles.cues}>
+            <p className={styles.scrollHint} data-early="" aria-hidden="true">
+              Desplázate para descubrir <span>↓</span>
+            </p>
+            <p className={styles.orbitHint} data-late="">
+              Elige otro disco: el archivo se recompone.
+            </p>
+            {mode === "motion" && (
+              <button type="button" className={styles.skip} onClick={skip} hidden={stage === "s05" || stage === "s06"}>
+                Saltar secuencia <span aria-hidden="true">↓</span>
+              </button>
+            )}
+          </div>
         </div>
+        <p className={styles.srOnly} aria-live="polite">
+          {stage === "s06" ? `${entry.year}, ${entry.title}. Portada original.` : ""}
+        </p>
+        {review && (
+          <span className={styles.stageTag} aria-hidden="true">
+            {stage.toUpperCase()} · {stageNames[stage]}
+          </span>
+        )}
       </div>
     </section>
   );
