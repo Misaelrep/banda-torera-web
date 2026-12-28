@@ -1,18 +1,19 @@
 /*
- * H02.2 · El archivo vivo — escena cinematográfica.
+ * H02.3 · El archivo vivo — descubrimiento dirigido.
  *
- * CSS 3D (perspectiva + preserve-3d) para la materia y GSAP/ScrollTrigger
- * (ya presente en el proyecto) para la dramaturgia. Sin WebGL: las portadas
- * son planos fotográficos que deben llegar intactas al frente, y el DOM las
- * conserva accesibles, nítidas y sin re-muestreo.
+ * Tecnología: CSS 3D + GSAP (ya presente). Se comparó con una prueba aislada en
+ * Three.js (ver docs/H02.3.md): igual geometría, oclusión y paralaje; el
+ * desenfoque CSS da un rack focus más creíble que el de WebGL sin post-proceso,
+ * rinde más y mantiene las portadas como <img> DOM accesibles y exactas.
  *
- * Secuencia (unidades de timeline 0–100, ligadas al desplazamiento):
- *   S01  0–10  Archivo latente      colección en fila, cámara oblicua
- *   S02 10–42  Descomposición       separación escalonada en X/Y/Z, trayectorias curvas propias
- *   S03 42–62  Aproximación         la cámara viaja hacia el disco protagonista
- *   S04 62–76  Alineación           el disco se pone de frente; luz museográfica
- *   S05 76–90  Revelación           la portada original se ilumina; después, la ficha
- *   S06 90–100 Continuidad          índice activo; recomposición orbital entre discos
+ * Tres capas de movimiento:
+ *  1. Dirigido   — el scroll solicita capítulos (S01…S06) y empuja levemente la cámara.
+ *  2. Autónomo   — una línea de tiempo maestra, gobernada por reloj, completa cada
+ *                  capítulo aunque el visitante deje de desplazarse.
+ *  3. Residual   — cada objeto (y la cámara) pasa por un muelle con masa propia:
+ *                  retraso, inercia, sobreoscilación y reposo; reacción al paso de la cámara.
+ *
+ * Mundo en unidades de funda (1 = lado de una portada), eje Y hacia arriba.
  */
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -22,19 +23,19 @@ gsap.registerPlugin(ScrollTrigger);
 export type Kind = "cover" | "disc" | "sleeve";
 export type SceneObject = { id: string; kind: Kind; album?: number };
 
-/* Latent order = how the records rest in the archive, left to right. */
+/* The archive as it rests, front (nearest the visitor) to back. 1998 sits deep in the row. */
 export const SCENE_OBJECTS: SceneObject[] = [
   { id: "d0", kind: "disc" },
-  { id: "c0", kind: "cover", album: 0 },
-  { id: "d1", kind: "disc" },
   { id: "s0", kind: "sleeve" },
-  { id: "c1", kind: "cover", album: 1 },
+  { id: "d1", kind: "disc" },
+  { id: "c3", kind: "cover", album: 3 },
   { id: "d2", kind: "disc" },
+  { id: "c1", kind: "cover", album: 1 },
+  { id: "s1", kind: "sleeve" },
   { id: "d3", kind: "disc" },
   { id: "c2", kind: "cover", album: 2 },
-  { id: "s1", kind: "sleeve" },
   { id: "d4", kind: "disc" },
-  { id: "c3", kind: "cover", album: 3 },
+  { id: "c0", kind: "cover", album: 0 },
   { id: "d5", kind: "disc" },
   { id: "s2", kind: "sleeve" },
   { id: "d6", kind: "disc" },
@@ -42,14 +43,24 @@ export const SCENE_OBJECTS: SceneObject[] = [
 
 export const STAGES = ["s01", "s02", "s03", "s04", "s05", "s06"] as const;
 export type StageId = (typeof STAGES)[number];
-const STAGE_STARTS = [10, 42, 62, 76, 90];
-export function stageAt(time: number): StageId {
-  let i = 0;
-  while (i < STAGE_STARTS.length && time >= STAGE_STARTS[i] - 0.001) i++;
-  return STAGES[i];
-}
 
-/* ---------- deterministic variation: same composition on every visit ---------- */
+/* Chapter ends on the master clock (seconds at normal speed). */
+const T = { s02: 4.4, s03: 9.4, s04: 13.0, s05: 15.6, end: 16.0 };
+const BEAT_END = [0, T.s02, T.s03, T.s04, T.s05, T.end];
+/* Scroll progress at which each next chapter is requested. */
+const BEAT_AT = [0.05, 0.23, 0.44, 0.65, 0.85];
+
+export function stageAt(t: number): StageId {
+  if (t <= 0.02) return "s01";
+  if (t <= T.s02 + 1e-6) return "s02";
+  if (t <= T.s03 + 1e-6) return "s03";
+  if (t <= T.s04 + 1e-6) return "s04";
+  if (t <= T.s05 + 1e-6) return "s05";
+  return "s06";
+}
+const segmentOf = (t: number) => STAGES.indexOf(stageAt(t));
+
+/* ---------- deterministic variation ---------- */
 function mulberry32(seed: number) {
   return () => {
     seed = (seed + 0x6d2b79f5) | 0;
@@ -58,19 +69,34 @@ function mulberry32(seed: number) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-const rnd = mulberry32(1998);
+const rnd = mulberry32(2003);
 const between = (a: number, b: number) => a + (b - a) * rnd();
+const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const smooth = (a: number, b: number, t: number) => {
+  const u = clamp((t - a) / (b - a), 0, 1);
+  return u * u * (3 - 2 * u);
+};
+const wrap180 = (deg: number) => ((((deg + 180) % 360) + 360) % 360) - 180;
+const heavy = (o: SceneObject) => o.kind !== "disc";
+const scaleOf = (o: SceneObject) => (o.kind === "disc" ? 0.9 : o.kind === "sleeve" ? 0.97 : 1);
 
-/* Where each historic sleeve drifts during S02 (x·W, y·H, z·S, rotationY). */
-const COVER_SCATTER: [number, number, number, number][] = [
-  [-0.5, 0.04, -0.35, 38],
-  [0.62, -0.26, -1.9, -34],
-  [-0.12, 0.28, -2.7, 26],
-  [0.4, 0.2, -0.9, -42],
-];
-/* C06: positions on the orbit, slot 0 is the focal front position. */
-const COVER_SLOTS = [0, 122, 180, -122];
-/* Non-cover objects keep their own ring (angle, radius, height). */
+const ROW_GAP = 0.46;
+const ROW_FRONT = 1.1;
+const rowZ = (i: number) => ROW_FRONT - i * ROW_GAP;
+const ZP = -5.4; // where the focal record finally stands
+/* the two objects the camera brushes past in S03 (foreground occlusion) */
+const PASSERS = [2, 6];
+
+type Params = {
+  latent: { dx: number; ry: number; rx: number; rz: number };
+  flank: { side: number; x: number; y: number; dz: number; ry: number; rx: number; rz: number };
+  arc: { lift: number; swing: number; turn: number };
+  jitter: number;
+  dur: number;
+  ring: { theta: number; r: number; y: number; speed: number; rz: number };
+  idle: { f: number; ph: number; amp: number };
+};
 const RING: [number, number, number][] = [
   [50, 1.55, 0.34],
   [74, 1.25, -0.42],
@@ -83,61 +109,35 @@ const RING: [number, number, number][] = [
   [292, 1.4, 0.42],
   [316, 1.6, -0.4],
 ];
-const EASES = ["power2.inOut", "sine.inOut", "power3.out", "power1.inOut", "circ.inOut", "expo.out"];
-
-type ObjParams = {
-  latent: { dz: number; ry: number; rz: number };
-  scatter: { x: number; y: number; z: number; rx: number; ry: number; rz: number };
-  arc: { lift: number; swing: number; turn: number; deep: number };
-  start: number;
-  dur: number;
-  split: number;
-  easeIn: string;
-  easeOut: string;
-  ring: { theta: number; r: number; y: number; speed: number; rz: number };
-  drift: { z: number; ry: number; y: number };
-};
-
 let ringCursor = 0;
-const PARAMS: ObjParams[] = SCENE_OBJECTS.map((o) => {
-  const cover = o.kind === "cover" ? COVER_SCATTER[o.album!] : null;
+const PARAMS: Params[] = SCENE_OBJECTS.map((o, i) => {
+  const passer = PASSERS.indexOf(i);
+  // the two foreground records sit on opposite sides so the camera weaves between them
+  const side = passer >= 0 ? (passer === 0 ? 1 : -1) : i % 2 === 0 ? 1 : -1;
   const ring = o.kind === "cover" ? [0, 1, 0] : RING[ringCursor++ % RING.length];
   return {
-    latent: { dz: between(-0.07, 0.07), ry: 83 + between(-5, 5), rz: between(-3.5, 3.5) },
-    scatter: cover
-      ? { x: cover[0], y: cover[1], z: cover[2], rx: between(-6, 6), ry: cover[3], rz: between(-4, 4) }
-      : {
-          x: between(-0.95, 0.95),
-          y: between(-0.34, 0.34),
-          z: between(-3.4, -0.4),
-          rx: between(-18, 18),
-          ry: between(-58, 58),
-          rz: between(-14, 14),
-        },
-    arc: { lift: between(-0.55, 0.55), swing: between(-0.4, 0.4), turn: between(-45, 45), deep: between(-0.5, 0.35) },
-    start: between(0, 0.75),
-    dur: between(8.5, 13.5),
-    split: between(0.38, 0.55),
-    easeIn: EASES[Math.floor(rnd() * 3)],
-    easeOut: EASES[2 + Math.floor(rnd() * 4)],
+    latent: { dx: between(-0.035, 0.035), ry: between(-36, -26), rx: between(-7, -3), rz: between(-1.6, 1.6) },
+    flank: {
+      side,
+      // a corridor opens along the row's axis; two objects stay close to it on purpose
+      x: passer >= 0 ? side * between(0.74, 0.8) : side * between(0.95, 2.1),
+      y: passer >= 0 ? between(-0.05, 0.12) : between(-0.55, 0.7),
+      dz: between(-0.35, 0.35),
+      // covers turn their art away from the corridor: the visitor reads paper and spines, not titles
+      ry: o.kind === "cover" ? side * between(118, 142) : -side * between(28, 62),
+      rx: between(-12, 12),
+      rz: between(-9, 9),
+    },
+    arc: { lift: between(0.12, 0.45), swing: between(-0.25, 0.25), turn: between(-30, 30) },
+    jitter: between(0, 0.09),
+    dur: heavy(o) ? between(1.8, 2.2) : between(1.05, 1.45),
     ring: { theta: ring[0], r: ring[1], y: ring[2], speed: between(0.32, 0.58), rz: between(-9, 9) },
-    drift: { z: between(-0.35, -0.12), ry: between(-12, 12), y: between(-0.06, 0.06) },
+    idle: { f: between(0.09, 0.19), ph: between(0, Math.PI * 2), amp: heavy(o) ? 0.009 : 0.016 },
   };
 });
-/* Progressive separation: a fixed, non-linear order so no two objects start together. */
-const ORDER = (() => {
-  const ids = SCENE_OBJECTS.map((_, i) => i);
-  for (let i = ids.length - 1; i > 0; i--) {
-    const j = Math.floor(rnd() * (i + 1));
-    [ids[i], ids[j]] = [ids[j], ids[i]];
-  }
-  const rank: number[] = [];
-  ids.forEach((objIndex, k) => (rank[objIndex] = k));
-  return rank;
-})();
 
 /* ---------- geometry ---------- */
-export type Dims = { W: number; H: number; S: number; mobile: boolean; hdr: number; shiftX: number; shiftY: number };
+export type Dims = { W: number; H: number; S: number; P: number; D: number; mobile: boolean; hdr: number; shiftX: number; shiftY: number };
 
 export function measure(stage: HTMLElement): Dims {
   const W = stage.clientWidth;
@@ -145,102 +145,142 @@ export function measure(stage: HTMLElement): Dims {
   const mobile = W <= 760;
   const hdr = parseFloat(getComputedStyle(stage).getPropertyValue("--hdr")) || 0;
   const S = mobile ? Math.min(W * 0.62, H * 0.34) : Math.min((H - hdr) * 0.46, W * 0.27);
-  /* Camera offset so the focal sleeve sits left of the record card (desktop) or above it (mobile). */
+  const D = mobile ? 2.55 : 2.4; // camera distance (units) at which a sleeve is drawn at exactly S px
   const shiftX = mobile ? 0 : W * 0.19;
   const shiftY = mobile ? H * 0.11 : -hdr / 2;
-  return { W, H, S, mobile, hdr, shiftX, shiftY };
+  return { W, H, S, P: D * S, D, mobile, hdr, shiftX, shiftY };
 }
 
-type Pose = {
-  x: number;
-  y: number;
-  z: number;
-  rotationX: number;
-  rotationY: number;
-  rotationZ: number;
-  scale: number;
-  "--shade": number;
-};
-type Cam = { px: number; py: number; pz: number; rx: number; ry: number; d: number };
+type Pose = { x: number; y: number; z: number; rx: number; ry: number; rz: number; s: number; shade: number };
+const pose = (p: Partial<Pose>): Pose => ({ x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, s: 1, shade: 0.3, ...p });
 
-const scaleOf = (o: SceneObject) => (o.kind === "disc" ? 0.9 : o.kind === "sleeve" ? 0.97 : 1);
-const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
-const wrap180 = (deg: number) => ((((deg + 180) % 360) + 360) % 360) - 180;
-
-function latentPose(i: number, d: Dims): Pose {
+function latentPose(i: number): Pose {
   const o = SCENE_OBJECTS[i];
   const p = PARAMS[i].latent;
-  const gap = d.S * (d.mobile ? 0.17 : 0.19);
   const s = scaleOf(o);
-  return {
-    x: (i - (SCENE_OBJECTS.length - 1) / 2) * gap,
-    y: (d.S - d.S * s) / 2,
-    z: p.dz * d.S,
-    rotationX: 0,
-    rotationY: p.ry,
-    rotationZ: p.rz,
-    scale: s,
-    "--shade": o.kind === "cover" ? 0.62 : 0.3,
-  };
+  return pose({ x: p.dx, y: -(1 - s) / 2, z: rowZ(i), rx: p.rx, ry: p.ry, rz: p.rz, s, shade: o.kind === "cover" ? 0.74 : 0.34 });
 }
 
-function scatterPose(i: number, d: Dims): Pose {
+function flankPose(i: number, protRow: number, d: Dims): Pose {
   const o = SCENE_OBJECTS[i];
-  const p = PARAMS[i].scatter;
-  const spreadX = d.mobile ? d.W * 0.6 : d.W * 0.5;
-  return {
-    x: p.x * spreadX,
-    y: p.y * d.H * (o.kind === "cover" ? 1 : 0.9) * (d.mobile ? 0.85 : 1),
-    z: p.z * d.S,
-    rotationX: p.rx,
-    rotationY: p.ry,
-    rotationZ: p.rz,
-    scale: scaleOf(o),
-    "--shade": clamp(0.12 + -p.z * 0.14, 0.1, 0.6),
-  };
+  const f = PARAMS[i].flank;
+  const behind = i > protRow;
+  const spread = d.mobile ? 0.78 : 1;
+  if (behind) {
+    // records behind the chosen one fall back into the depth beyond it
+    return pose({
+      x: f.side * (1.1 + Math.abs(f.x) * 0.6) * spread,
+      y: f.y * 0.8,
+      z: ZP - 1.2 - (i - protRow) * 0.55,
+      rx: f.rx,
+      ry: f.ry * 0.6,
+      rz: f.rz,
+      s: scaleOf(o),
+      shade: 0.5,
+    });
+  }
+  return pose({
+    x: f.x * spread,
+    y: f.y,
+    z: rowZ(i) + f.dz,
+    rx: f.rx,
+    ry: f.ry,
+    rz: f.rz,
+    s: scaleOf(o),
+    shade: o.kind === "cover" ? 0.56 : 0.3,
+  });
 }
 
-/* C06: a tilted ellipse around the focal sleeve; θ = 0 is the front, unaltered pose. */
+/* C06 orbit around the focal record; θ = 0 is the frontal, unaltered position. */
 export function orbitPose(theta: number, r: number, y0: number, o: SceneObject, d: Dims, rz = 0): Pose {
   const t = (theta * Math.PI) / 180;
   const cover = o.kind === "cover";
-  const Rx = d.S * (cover ? (d.mobile ? 1.35 : 1.9) : d.mobile ? 1.15 : 1.5);
-  const Rz = d.S * 1.5;
-  const Ry = d.S * (d.mobile ? 0.7 : 0.55);
+  const Rx = cover ? (d.mobile ? 1.35 : 1.9) : d.mobile ? 1.15 : 1.5;
+  const Rz = 1.5;
+  const Ry = d.mobile ? 0.7 : 0.55;
   const back = (1 - Math.cos(t)) / 2;
-  return {
+  return pose({
     x: Rx * r * Math.sin(t),
-    y: -Ry * back + y0 * d.S,
-    z: -Rz * r * (1 - Math.cos(t)) - (cover ? 0 : (r - 0.35) * d.S),
-    rotationX: 0,
-    rotationY: -wrap180(theta) * 0.42,
-    rotationZ: cover ? 0 : rz,
-    scale: scaleOf(o),
-    "--shade": cover
-      ? clamp(0.5 * back + 0.08 * Math.abs(Math.sin(t)), 0, 0.6)
-      : clamp(0.2 + 0.4 * back + 0.16 * (r - 1), 0.1, 0.7),
-  };
+    y: Ry * back - y0,
+    z: ZP - Rz * r * (1 - Math.cos(t)) - (cover ? 0 : r - 0.35),
+    ry: -wrap180(theta) * 0.42,
+    rz: cover ? 0 : rz,
+    s: scaleOf(o),
+    shade: cover ? clamp(0.5 * back + 0.08 * Math.abs(Math.sin(t)), 0, 0.6) : clamp(0.2 + 0.4 * back + 0.16 * (r - 1), 0.1, 0.7),
+  });
 }
-
+const COVER_SLOTS = [0, 122, 180, -122];
+const slotAngle = (album: number, protagonist: number) => COVER_SLOTS[(album - protagonist + 4) % 4];
 function finalPose(i: number, protagonist: number, ringOffset: number, d: Dims): Pose {
   const o = SCENE_OBJECTS[i];
   const p = PARAMS[i];
   if (o.kind === "cover") return orbitPose(slotAngle(o.album!, protagonist), 1, 0, o, d);
   return orbitPose(p.ring.theta + ringOffset * p.ring.speed, p.ring.r, p.ring.y, o, d, p.ring.rz);
 }
-const slotAngle = (album: number, protagonist: number) => COVER_SLOTS[(album - protagonist + 4) % 4];
 
-function cams(d: Dims, protagonist: number) {
-  const cs = scatterPose(SCENE_OBJECTS.findIndex((o) => o.album === protagonist), d);
-  const latent: Cam = { px: 0, py: d.S * 0.04 + (d.mobile ? d.shiftY * 0.4 : d.shiftY), pz: 0, rx: -12, ry: -30, d: d.S * (d.mobile ? 1.25 : 1.45) };
-  // frame the dispersed field on its own centroid
-  const field = SCENE_OBJECTS.map((_, i) => scatterPose(i, d));
-  const cx = field.reduce((a, p) => a + p.x, 0) / field.length;
-  const scatter: Cam = { px: cx, py: d.mobile ? d.shiftY * 0.3 : d.shiftY, pz: -1.6 * d.S, rx: -5, ry: -12, d: d.S * (d.mobile ? 2.3 : 1.9) };
-  const approach: Cam = { px: cs.x * 0.94, py: cs.y * 0.94, pz: cs.z, rx: -2.5, ry: -8, d: d.S * 0.05 };
-  const final: Cam = { px: d.shiftX, py: d.shiftY, pz: 0, rx: 0, ry: 0, d: 0 };
-  return { latent, scatter, approach, final };
+/* ---------- camera path ---------- */
+type V3 = [number, number, number];
+function camKeys(d: Dims): { pos: V3; look: V3 }[] {
+  const cx = d.shiftX / d.S;
+  const cy = -d.shiftY / d.S;
+  const far = d.mobile ? 1.38 : 1; // narrower phones step further back for the wide shots
+  return [
+    { pos: [3.0 * far, 0.62, 2.0 * far - (far - 1) * 1.2], look: [0, 0, -1.1] }, // S01 lateral
+    { pos: [1.75 * far, 0.5, 3.2 * far], look: [0.1, 0.05, -2.0] }, // S02 the camera recoils as the archive opens
+    { pos: [0.45, 0.22, 1.7], look: [0, 0.05, -3.0] }, // S03 entering the corridor
+    { pos: [-0.12, 0.1, -0.4], look: [0.05, 0.03, -4.0] }, // S03 between the records
+    { pos: [0.28, 0.08, -1.9], look: [0, 0, ZP] }, // S03 the record appears at the end
+    { pos: [-1.35, 0.14, -2.75], look: [0, 0, ZP] }, // S04 curved approach
+    { pos: [-0.42 + cx * 0.4, 0.04 + cy * 0.5, ZP + d.D * 1.16], look: [cx * 0.4, cy * 0.5, ZP] }, // S04 anticipation
+    { pos: [cx, cy, ZP + d.D], look: [cx, cy, ZP] }, // S05 frontal, exact
+  ];
 }
+function catmull(p0: number, p1: number, p2: number, p3: number, t: number) {
+  const t2 = t * t;
+  const t3 = t2 * t;
+  return 0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
+}
+function pathAt(keys: { pos: V3; look: V3 }[], u: number) {
+  const n = keys.length;
+  u = clamp(u, 0, n - 1);
+  const i = Math.min(n - 2, Math.floor(u));
+  const f = u - i;
+  const g = (j: number) => keys[clamp(j, 0, n - 1)];
+  const pos = [0, 1, 2].map((a) => catmull(g(i - 1).pos[a], g(i).pos[a], g(i + 1).pos[a], g(i + 2).pos[a], f)) as V3;
+  const look = [0, 1, 2].map((a) => catmull(g(i - 1).look[a], g(i).look[a], g(i + 1).look[a], g(i + 2).look[a], f)) as V3;
+  return { pos, look };
+}
+
+/* ---------- residual layer: damped springs ---------- */
+class Spring {
+  x = 0;
+  v = 0;
+  constructor(
+    public k: number,
+    public c: number,
+  ) {}
+  step(target: number, dt: number) {
+    // semi-implicit Euler in ≤ 1/120 s sub-steps: a dropped frame never makes a spring overshoot
+    const n = Math.ceil(dt * 120);
+    const h = dt / n;
+    for (let k = 0; k < n; k++) {
+      const a = this.k * (target - this.x) - this.c * this.v;
+      this.v += a * h;
+      this.x += this.v * h;
+    }
+    if (Math.abs(target - this.x) < 1e-4 && Math.abs(this.v) < 1e-3) {
+      this.x = target;
+      this.v = 0;
+    }
+    return this.x;
+  }
+  snap(v: number) {
+    this.x = v;
+    this.v = 0;
+  }
+}
+const spring = (k: number, zeta: number) => new Spring(k, 2 * zeta * Math.sqrt(k));
+const DIMS = ["x", "y", "z", "rx", "ry", "rz", "s"] as const;
 
 /* ---------- controller ---------- */
 type Options = {
@@ -256,6 +296,7 @@ type Options = {
 export function createArchiveScene(opts: Options) {
   const { section, stage, world, ficha } = opts;
   const els = SCENE_OBJECTS.map((o) => world.querySelector<HTMLElement>(`[data-obj="${o.id}"]`)!);
+  const beam = stage.querySelector<HTMLElement>("[data-beam]");
   const coverIndex = (album: number) => SCENE_OBJECTS.findIndex((o) => o.album === album);
   const q = (sel: string) => Array.from(stage.querySelectorAll<HTMLElement>(sel));
   const late = q("[data-late]");
@@ -263,19 +304,53 @@ export function createArchiveScene(opts: Options) {
   const intro = q("[data-intro]");
 
   let dims = measure(stage);
+  let keys = camKeys(dims);
   let protagonist = 0;
   let ringOffset = 0;
-  let tl: gsap.core.Timeline | null = null;
+  let master: gsap.core.Timeline | null = null;
   let st: ScrollTrigger | null = null;
-  let smooth: gsap.core.Tween | null = null;
   let busy = false;
+  let pending: number | null = null;
   let lastStage: StageId | null = null;
-  const cam: Cam = { px: 0, py: 0, pz: 0, rx: 0, ry: 0, d: 0 };
+  let visible = true;
+  let time = 0; // master clock
+  let lastNow = 0;
+  /* quality governor: depth-of-field blur is the costliest effect; a device that cannot
+     hold ~24 fps while the scene moves keeps every movement and loses only the blur */
+  const forceQuality = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("calidad") === "alta";
+  let blurOn = !opts.reduced;
+  let slowFrames = 0;
+  let sampled = 0;
 
-  function applyCam() {
-    world.style.transform =
-      `translate3d(0,0,${-cam.d}px) rotateX(${cam.rx}deg) rotateY(${cam.ry}deg) ` +
-      `translate3d(${-cam.px}px,${-cam.py}px,${-cam.pz}px)`;
+  /* targets written by the timelines; displayed values come out of the springs */
+  const targets: Pose[] = SCENE_OBJECTS.map((_, i) => latentPose(i));
+  const springs = SCENE_OBJECTS.map((o) => {
+    const h = heavy(o);
+    return {
+      x: spring(h ? 34 : 90, h ? 0.8 : 0.55),
+      y: spring(h ? 34 : 90, h ? 0.8 : 0.55),
+      z: spring(h ? 30 : 80, h ? 0.82 : 0.6),
+      rx: spring(h ? 40 : 110, h ? 0.7 : 0.38),
+      ry: spring(h ? 36 : 95, h ? 0.72 : 0.45),
+      rz: spring(h ? 40 : 110, h ? 0.7 : 0.38),
+      s: spring(60, 1),
+    };
+  });
+  const cam = { u: 0, rack: 0, dim: 0, dolly: 0, side: 0 };
+  const camSprings = { pos: [spring(42, 1), spring(42, 1), spring(42, 1)], look: [spring(50, 1), spring(50, 1), spring(50, 1)] };
+  const focusSpring = spring(26, 1);
+  let lean = 0; // directed layer: within-chapter dolly from the scroll position
+  const leanSpring = spring(20, 1);
+
+  const fichaHidden = () => ({ autoAlpha: 0, y: 14, clipPath: dims.mobile ? "inset(0% 0% 100% 0%)" : "inset(0% 100% 0% 0%)" });
+  const fichaShown = { autoAlpha: 1, y: 0, clipPath: "inset(0% 0% 0% 0%)" };
+  const echoOf = (album: number) => els[coverIndex(album)].querySelector<HTMLElement>("[data-echo]")!;
+
+  function setVars() {
+    stage.style.setProperty("--S", `${dims.S}px`);
+    stage.style.setProperty("--prot-x", `${-dims.shiftX}px`);
+    stage.style.setProperty("--prot-y", `${-dims.shiftY}px`);
+    stage.style.setProperty("--persp", `${dims.P}px`);
   }
   function report(s: StageId) {
     if (s === lastStage) return;
@@ -283,234 +358,396 @@ export function createArchiveScene(opts: Options) {
     section.dataset.stage = s;
     opts.onStage(s);
   }
-  function setVars() {
-    stage.style.setProperty("--S", `${dims.S}px`);
-    stage.style.setProperty("--prot-x", `${-dims.shiftX}px`);
-    stage.style.setProperty("--prot-y", `${-dims.shiftY}px`);
-    stage.style.setProperty("--persp", `${Math.max(950, dims.S * 2.7)}px`);
-  }
-  const echoOf = (album: number) => els[coverIndex(album)].querySelector<HTMLElement>("[data-echo]")!;
-  const fichaHidden = () => ({
-    autoAlpha: 0,
-    y: 14,
-    clipPath: dims.mobile ? "inset(0% 0% 100% 0%)" : "inset(0% 100% 0% 0%)",
-  });
-  const fichaShown = { autoAlpha: 1, y: 0, clipPath: "inset(0% 0% 0% 0%)" };
 
-  function killScroll() {
-    smooth?.kill();
-    smooth = null;
-    st?.kill(false);
-    st = null;
-    tl?.kill();
-    tl = null;
-  }
-
-  /* Static end state: reduced motion and the base for recomposition. */
-  function setFinal() {
-    els.forEach((el, i) => {
-      gsap.set(el, { ...finalPose(i, protagonist, ringOffset, dims), "--glass": SCENE_OBJECTS[i].album === protagonist ? 1 : 0 });
-    });
-    Object.assign(cam, cams(dims, protagonist).final);
-    applyCam();
-    gsap.set(stage, { "--spot": 1, "--veil": 0.32 });
-    gsap.set(ficha, fichaShown);
-    gsap.set(late, { autoAlpha: 1 });
-    gsap.set(early, { autoAlpha: 0 });
-    gsap.set(intro, { autoAlpha: 0 });
-    report("s06");
-  }
-
-  function buildScroll() {
-    killScroll();
+  /* ---------- the choreography (autonomous layer) ---------- */
+  function buildMaster() {
+    master?.kill();
     const d = dims;
-    const c = cams(d, protagonist);
-    const t = gsap.timeline({
-      paused: true,
-      defaults: { ease: "none" },
-      onUpdate: () => {
-        applyCam();
-        report(stageAt(t.time()));
-      },
-    });
+    const p = protagonist;
+    const protRow = coverIndex(p);
+    const m = gsap.timeline({ paused: true, defaults: { ease: "none" } });
     const ir = { immediateRender: false };
 
-    // camera
-    t.fromTo(cam, { ...c.latent }, { ...c.scatter, duration: 32, ease: "sine.inOut" }, 10);
-    t.fromTo(cam, { ...c.scatter }, { ...c.approach, duration: 20, ease: "power2.inOut", ...ir }, 42);
-    t.fromTo(cam, { ...c.approach }, { ...c.final, duration: 15, ease: "power3.inOut", ...ir }, 62);
+    // camera: recoil (S02), travel (S03), curve + anticipation (S04), dolly with long settle (S05)
+    m.fromTo(cam, { u: 0 }, { u: 1, duration: 3.9, ease: "power2.inOut" }, 0.3);
+    m.fromTo(cam, { u: 1 }, { u: 4, duration: 4.9, ease: "sine.inOut", ...ir }, T.s02);
+    m.fromTo(cam, { u: 4 }, { u: 6, duration: 2.7, ease: "power2.inOut", ...ir }, T.s03);
+    m.fromTo(cam, { u: 6 }, { u: 6.05, duration: 0.9, ease: "sine.inOut", ...ir }, T.s03 + 2.7);
+    m.fromTo(cam, { u: 6.05 }, { u: 7, duration: 1.7, ease: "expo.out", ...ir }, T.s04);
+    // light and hierarchy
+    m.fromTo(stage, { "--veil": 0.52 }, { "--veil": 0.24, duration: 3.6, ease: "sine.out" }, 0.4);
+    m.fromTo(stage, { "--veil": 0.24 }, { "--veil": 0.42, duration: 1.6, ease: "sine.inOut", ...ir }, T.s04);
+    m.fromTo(stage, { "--spot": 0 }, { "--spot": 1, duration: 1.3, ease: "power1.inOut", ...ir }, T.s04 + 0.2);
+    m.fromTo(cam, { dim: 0 }, { dim: 1, duration: 1.3, ease: "power1.inOut" }, T.s04 + 0.2);
+    if (beam) {
+      m.fromTo(beam, { xPercent: -70, opacity: 0 }, { xPercent: -12, opacity: 0.6, duration: 0.9, ease: "power2.out" }, T.s04 + 0.05);
+      m.fromTo(beam, { xPercent: -12, opacity: 0.6 }, { xPercent: 0, opacity: 0.26, duration: 1.1, ease: "sine.out", ...ir }, T.s04 + 0.95);
+    }
 
-    // light: claroscuro first, museum light on the protagonist from S04
-    t.fromTo(stage, { "--veil": 0.5, "--spot": 0 }, { "--veil": 0.18, duration: 24, ease: "sine.out" }, 6);
-    t.fromTo(stage, { "--veil": 0.18 }, { "--veil": 0.4, duration: 16, ease: "sine.inOut", ...ir }, 60);
-    t.fromTo(stage, { "--spot": 0 }, { "--spot": 1, duration: 16, ease: "power1.inOut", ...ir }, 64);
-
-    let alignRank = 0;
-    const P = scatterPose(coverIndex(protagonist), d);
-    els.forEach((el, i) => {
-      const o = SCENE_OBJECTS[i];
-      const p = PARAMS[i];
-      const L = latentPose(i, d);
-      const X = scatterPose(i, d);
-      const F = finalPose(i, protagonist, ringOffset, d);
-      const start = 10 + ORDER[i] * 1.5 + p.start;
-      const dur = p.dur;
-      // S02: each object leaves the archive on its own curved path (mid-point off the straight line)
+    // S02: a reaction that travels down the row; each object anticipates, leaves on its own arc and settles
+    SCENE_OBJECTS.forEach((o, i) => {
+      const t = targets[i];
+      const pr = PARAMS[i];
+      const L = latentPose(i);
+      const isP = i === protRow;
+      const F: Pose = isP
+        ? pose({ x: 0.15, y: 0.06, z: ZP - 0.4, rx: -4, ry: 32, rz: 0, s: 1, shade: 0.62 })
+        : flankPose(i, protRow, d);
+      const start = 0.3 + i * 0.17 + pr.jitter + (heavy(o) ? 0.12 : 0);
+      const dir = Math.sign(F.x - L.x) || 1;
+      const ant: Pose = { ...L, x: L.x - dir * 0.05, rx: L.rx + 3, ry: L.ry - dir * 4, z: L.z + 0.03 };
+      const antDur = heavy(o) ? 0.3 : 0.2;
       const mid: Pose = {
-        x: (L.x + X.x) / 2 + p.arc.swing * d.S,
-        y: (L.y + X.y) / 2 + p.arc.lift * d.S,
-        z: (L.z + X.z) / 2 + p.arc.deep * d.S,
-        rotationX: (L.rotationX + X.rotationX) / 2 + p.arc.turn * 0.3,
-        rotationY: (L.rotationY + X.rotationY) / 2 + p.arc.turn,
-        rotationZ: (L.rotationZ + X.rotationZ) / 2,
-        scale: X.scale,
-        "--shade": (L["--shade"] + X["--shade"]) / 2,
+        ...F,
+        x: lerp(L.x, F.x, 0.45) + pr.arc.swing,
+        y: lerp(L.y, F.y, 0.5) + pr.arc.lift,
+        z: lerp(L.z, F.z, 0.5),
+        ry: lerp(L.ry, F.ry, 0.5) + pr.arc.turn,
+        rx: lerp(L.rx, F.rx, 0.5),
+        rz: lerp(L.rz, F.rz, 0.5),
+        shade: lerp(L.shade, F.shade, 0.5),
       };
-      t.fromTo(el, { ...L, "--glass": 0 }, { ...mid, duration: dur * p.split, ease: p.easeIn }, start);
-      t.fromTo(el, { ...mid }, { ...X, duration: dur * (1 - p.split), ease: p.easeOut, ...ir }, start + dur * p.split);
-      const settled = start + dur;
+      const dur = isP ? 2.6 : pr.dur;
+      m.fromTo(t, { ...L }, { ...ant, duration: antDur, ease: "sine.inOut" }, start);
+      m.fromTo(t, { ...ant }, { ...mid, duration: dur * 0.42, ease: heavy(o) ? "power2.in" : "power1.in", ...ir }, start + antDur);
+      m.fromTo(t, { ...mid }, { ...F, duration: dur * 0.58, ease: heavy(o) ? "power2.out" : "power3.out", ...ir }, start + antDur + dur * 0.42);
+    });
 
-      if (o.album === protagonist) {
-        // S03: as the camera approaches, the chosen sleeve begins to turn toward it
-        const turned: Pose = { ...X, rotationY: X.rotationY * 0.45, rotationX: X.rotationX * 0.3, rotationZ: X.rotationZ * 0.3, "--shade": 0.3 };
-        t.fromTo(el, { ...X }, { ...turned, duration: 62 - Math.max(settled, 46), ease: "sine.inOut", ...ir }, Math.max(settled, 46));
-        // S04: frontal alignment, still in half-light
-        t.fromTo(el, { ...turned }, { ...F, "--shade": 0.3, duration: 14, ease: "power3.inOut", ...ir }, 62);
-        // S05: the original cover is revealed by the light, then its glass and residual trace (F02)
-        t.fromTo(el, { "--shade": 0.3 }, { "--shade": 0, duration: 6, ease: "power1.inOut", ...ir }, 77);
-        t.fromTo(el, { "--glass": 0 }, { "--glass": 1, duration: 5, ease: "power1.out", ...ir }, 79);
-        const echo = echoOf(protagonist);
-        t.fromTo(echo, { opacity: 0, scale: 1 }, { opacity: 0.8, duration: 1, ...ir }, 83);
-        t.fromTo(echo, { opacity: 0.8, scale: 1 }, { opacity: 0, scale: 1.13, duration: 6, ease: "power2.out", ...ir }, 84);
+    // S04: the archive gives way, nearest to the record first; the record turns, hesitates, waits
+    const Pf = finalPose(protRow, p, ringOffset, d);
+    const order = SCENE_OBJECTS.map((_, i) => i)
+      .filter((i) => i !== protRow)
+      .sort((a, b) => Math.abs(flankPose(a, protRow, d).z - ZP) - Math.abs(flankPose(b, protRow, d).z - ZP));
+    const camZ = keys[4].pos[2];
+    order.forEach((i, rank) => {
+      const o = SCENE_OBJECTS[i];
+      const F = finalPose(i, p, ringOffset, d);
+      const A = flankPose(i, protRow, d);
+      const at = T.s03 + 0.2 + rank * 0.1;
+      const dur = heavy(o) ? 2.0 : 1.4;
+      if (A.z > camZ - 0.6) {
+        const side = Math.sign(A.x) || 1;
+        const wing: Pose = { ...A, x: side * (3.4 + Math.abs(A.x) * 0.3), z: Math.max(A.z, camZ - 0.4), y: A.y * 0.6, ry: -side * 70, shade: 0.6 };
+        m.fromTo(targets[i], { ...A }, { ...wing, duration: dur * 0.5, ease: "power1.in", ...ir }, at);
+        m.fromTo(targets[i], { ...wing }, { ...F, duration: dur * 0.7, ease: "power2.out", ...ir }, at + dur * 0.5);
       } else {
-        // S03: depth drift = parallax while the camera travels
-        const driftStart = Math.max(settled, 42);
-        const D: Pose = {
-          ...X,
-          z: X.z + p.drift.z * d.S,
-          y: X.y + p.drift.y * d.S,
-          rotationY: X.rotationY + p.drift.ry,
-          "--shade": clamp(X["--shade"] + 0.06, 0, 0.66),
-        };
-        // objects in the camera's line of sight part aside as it approaches
-        if (D.z > P.z - 0.5 * d.S && Math.abs(D.x - P.x) < 1.15 * d.S && Math.abs(D.y - P.y) < 1.05 * d.S) {
-          D.x = P.x + Math.sign(D.x - P.x || 1) * 1.35 * d.S;
-          D.z = Math.min(D.z, P.z - 0.6 * d.S);
-        }
-        t.fromTo(el, { ...X }, { ...D, duration: 61 - driftStart, ease: "sine.inOut", ...ir }, driftStart);
-        // S04: the rest of the archive recomposes around the protagonist (C06), one by one
-        t.fromTo(el, { ...D }, { ...F, duration: 13, ease: "power2.inOut", ...ir }, 61 + alignRank++ * 0.6);
+        m.fromTo(targets[i], { ...A }, { ...F, duration: dur, ease: "power2.inOut", ...ir }, at);
       }
     });
-
-    // UI rhythm: scroll hint leaves, intro line leaves before the approach, the record card arrives last
-    t.fromTo(early, { autoAlpha: 1 }, { autoAlpha: 0, duration: 5 }, 7);
-    t.fromTo(intro, { autoAlpha: 1 }, { autoAlpha: 0, duration: 5 }, 38);
-    // CSS keeps the card hidden until first render; no immediate render, so focus is never dropped
-    t.fromTo(ficha, fichaHidden(), { ...fichaShown, duration: 5, ease: "power2.out", ...ir }, 85);
-    t.fromTo(late, { autoAlpha: 0 }, { autoAlpha: 1, duration: 4 }, 90);
-    t.set({}, {}, 100);
-
-    tl = t;
-    // Scroll drives the timeline through a short smoothing tween we own, so a rebuild
-    // never resets the scene to its first frame.
-    st = ScrollTrigger.create({
-      trigger: section,
-      start: "top top",
-      end: "bottom bottom",
-      onUpdate: (self) => {
-        smooth?.kill();
-        smooth = gsap.to(t, { progress: self.progress, duration: 0.6, ease: "power3.out" });
-      },
-      onRefresh: (self) => {
-        smooth?.kill();
-        t.progress(self.progress);
-      },
+    const Pturn = pose({ x: 0.15, y: 0.06, z: ZP - 0.4, rx: -4, ry: 32, s: 1, shade: 0.62 });
+    const Pwait = { ...Pf, ry: 16, rx: -1.5, shade: 0.52 };
+    const Pant = { ...Pf, ry: 19.5, rx: -2, shade: 0.55 };
+    m.fromTo(targets[protRow], { ...Pturn }, { ...Pwait, duration: 2.4, ease: "power2.inOut", ...ir }, T.s03 + 0.2);
+    m.fromTo(targets[protRow], { ...Pwait }, { ...Pant, duration: 0.6, ease: "sine.inOut", ...ir }, T.s03 + 2.6);
+    // S05: recognition — the record turns to face the visitor as the light reaches it
+    m.fromTo(targets[protRow], { ...Pant }, { ...Pf, shade: 0.5, duration: 1.3, ease: "power3.out", ...ir }, T.s04);
+    m.fromTo(targets[protRow], { shade: 0.5 }, { shade: 0, duration: 1.1, ease: "power1.inOut", ...ir }, T.s04 + 0.3);
+    const protEl = els[protRow];
+    m.fromTo(protEl, { "--glass": 0 }, { "--glass": 1, duration: 0.5, ease: "power1.out" }, T.s04 + 1.4);
+    m.fromTo(echoOf(p), { opacity: 0, scale: 1 }, { opacity: 0.8, duration: 0.15 }, T.s04 + 1.9);
+    m.fromTo(echoOf(p), { opacity: 0.8, scale: 1 }, { opacity: 0, scale: 1.13, duration: 0.7, ease: "power2.out", ...ir }, T.s04 + 2.05);
+    els.forEach((el, i) => {
+      if (i !== protRow) gsap.set(el, { "--glass": 0 });
     });
-    const span = st.end - st.start;
-    t.progress(span > 0 ? clamp((window.scrollY - st.start) / span, 0, 1) : 0);
-    applyCam();
-    report(stageAt(t.time()));
+
+    // interface rhythm
+    m.fromTo(early, { autoAlpha: 1 }, { autoAlpha: 0, duration: 0.5 }, 0.1);
+    m.fromTo(intro, { autoAlpha: 1 }, { autoAlpha: 0, duration: 0.6 }, T.s02 + 0.6);
+    m.fromTo(ficha, fichaHidden(), { ...fichaShown, duration: 0.6, ease: "power2.out", ...ir }, T.s05 - 0.6);
+    m.fromTo(late, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.4 }, T.s05);
+    m.set({}, {}, T.end);
+    master = m;
+    m.time(time);
   }
 
-  function build() {
-    dims = measure(stage);
-    setVars();
-    if (opts.reduced) {
-      killScroll();
-      setFinal();
-    } else {
-      buildScroll();
+  /* ---------- per-frame render ---------- */
+  // write a style only when it changes: idle records cost no style recalculation
+  const written = new Map<HTMLElement, Record<string, string>>();
+  function put(el: HTMLElement, prop: string, value: string) {
+    let w = written.get(el);
+    if (!w) written.set(el, (w = {}));
+    if (w[prop] === value) return;
+    w[prop] = value;
+    if (prop === "transform") el.style.transform = value;
+    else if (prop === "visibility") el.style.visibility = value;
+    else if (value === "") el.style.removeProperty(prop);
+    else el.style.setProperty(prop, value);
+  }
+  const view = { yaw: 0, pitch: 0, pos: [0, 0, 0] as V3 };
+  function camTarget(now: number, dt = 1 / 60) {
+    const { pos, look } = pathAt(keys, cam.u);
+    // directed layer: a gentle dolly toward the look point while the visitor scrolls within a chapter
+    const seg = segmentOf(time);
+    const leanAmt = seg >= 4 ? 0 : leanSpring.step(lean, dt) * 0.16;
+    const dir = [look[0] - pos[0], look[1] - pos[1], look[2] - pos[2]];
+    const len = Math.hypot(dir[0], dir[1], dir[2]) || 1;
+    const push = leanAmt + cam.dolly;
+    // S01 breathing: the camera creeps while the archive waits
+    const idle = opts.reduced || seg > 3 ? 0 : 1;
+    const creep = idle * (time < 0.02 ? 0.05 * Math.sin(now * 0.00035) : 0);
+    return {
+      pos: [pos[0] + (dir[0] / len) * push + cam.side + creep, pos[1] + (dir[1] / len) * push + idle * 0.012 * Math.sin(now * 0.0006), pos[2] + (dir[2] / len) * push] as V3,
+      look,
+    };
+  }
+
+  function render(now: number, dt: number) {
+    const d = dims;
+    const S = d.S;
+    const ct = camTarget(now, dt);
+    const c = camSprings.pos.map((s, a) => s.step(ct.pos[a], dt)) as V3;
+    const l = camSprings.look.map((s, a) => s.step(ct.look[a], dt)) as V3;
+    const dx = l[0] - c[0];
+    const dy = l[1] - c[1];
+    const dz = l[2] - c[2];
+    const yaw = Math.atan2(-dx, -dz);
+    const pitch = Math.atan2(dy, Math.hypot(dx, dz));
+    view.yaw = yaw;
+    view.pitch = pitch;
+    view.pos = c;
+    world.style.transform =
+      `translateZ(${d.P}px) rotateX(${(pitch * 180) / Math.PI}deg) rotateY(${(-yaw * 180) / Math.PI}deg) ` +
+      `translate3d(${-c[0] * S}px,${c[1] * S}px,${-c[2] * S}px)`;
+
+    const protRow = coverIndex(protagonist);
+    const cy = Math.cos(yaw);
+    const sy = Math.sin(yaw);
+    const cp = Math.cos(pitch);
+    const sp = Math.sin(pitch);
+    const depthOf = (x: number, y: number, z: number) => {
+      const vx = x - c[0];
+      const vy = y - c[1];
+      const vz = z - c[2];
+      const z1 = vx * sy + vz * cy;
+      return -(-vy * sp + z1 * cp);
+    };
+    // rack focus: near subject → passing object → the record (functions of the master clock)
+    const subjA = 0;
+    const subjB = PASSERS[1];
+    const dA = depthOf(springs[subjA].x.x, springs[subjA].y.x, springs[subjA].z.x);
+    const dB = depthOf(springs[subjB].x.x, springs[subjB].y.x, springs[subjB].z.x);
+    const dP = depthOf(springs[protRow].x.x, springs[protRow].y.x, springs[protRow].z.x);
+    let focus = lerp(dA, dB, smooth(T.s02 + 0.2, T.s02 + 1.4, time));
+    focus = lerp(focus, dP, smooth(T.s02 + 3.0, T.s03 - 0.2, time));
+    if (time >= T.s03) focus = dP;
+    if (time >= T.s05 - 0.4) focus = d.D;
+    focus = focusSpring.step(focus, dt);
+    const blurK = (blurOn ? (time >= T.s05 ? 1.3 : 2.5) : 0) * (S / 340);
+
+    const idleOn = !opts.reduced;
+    let restless = 0;
+    const tSec = now / 1000;
+    SCENE_OBJECTS.forEach((o, i) => {
+      const t = targets[i];
+      const sp2 = springs[i];
+      const isP = i === protRow;
+      const pr = PARAMS[i];
+      let tx = t.x;
+      let ty = t.y;
+      let tz = t.z;
+      let try_ = t.ry;
+      // cause and effect: the passing camera nudges nearby records aside
+      if (!isP && time > 0.5 && time < T.s04) {
+        const ox = tx - c[0];
+        const oz = tz - c[2];
+        const dist = Math.hypot(ox, oz);
+        const R = 1.25;
+        if (dist < R) {
+          const k = (1 - dist / R) ** 2 * 0.24;
+          tx += (ox / (dist || 1)) * k;
+          tz += (oz / (dist || 1)) * k * 0.5;
+          try_ += Math.sign(ox || 1) * k * 40;
+        }
+      }
+      // the archive breathes: slow, unsynchronised float (never the record once it is found)
+      const still = isP && time > T.s03 + 1.5;
+      if (idleOn && !still) {
+        const amp = pr.idle.amp * (time >= T.s05 ? 0.5 : 1);
+        ty += amp * Math.sin(tSec * pr.idle.f * Math.PI * 2 + pr.idle.ph);
+        try_ += amp * 60 * Math.sin(tSec * pr.idle.f * 1.7 + pr.idle.ph * 1.3);
+      }
+      const x = sp2.x.step(tx, dt);
+      const y = sp2.y.step(ty, dt);
+      const z = sp2.z.step(tz, dt);
+      const rx = sp2.rx.step(t.rx, dt);
+      const ry = sp2.ry.step(try_, dt);
+      const rz = sp2.rz.step(t.rz, dt);
+      const s = sp2.s.step(t.s, dt);
+      if (o.kind === "cover") restless = Math.max(restless, Math.abs(t.z - z), Math.abs(t.x - x));
+      const el = els[i];
+      put(el, "transform", `translate3d(${(x * S).toFixed(1)}px,${(-y * S).toFixed(1)}px,${(z * S).toFixed(1)}px) rotateY(${ry.toFixed(2)}deg) rotateX(${rx.toFixed(2)}deg) rotateZ(${rz.toFixed(2)}deg) scale(${s.toFixed(3)})`);
+      const depth = depthOf(x, y, z);
+      const fog = clamp((depth - 3.4) * 0.08, 0, 0.32);
+      const shade = isP ? t.shade + fog * (1 - smooth(T.s04, T.s05, time)) : clamp(t.shade + fog + cam.dim * 0.16, 0, 0.86);
+      put(el, "--shade", shade.toFixed(2));
+      const blur = isP && time >= T.s05 - 0.4 ? 0 : Math.min(6, Math.abs(depth - focus) * blurK);
+      // whole-pixel steps: software rasterisers re-blur only when the step changes
+      const q2 = Math.round(blur);
+      put(el, "--f", q2 >= 1 ? `blur(${q2}px)` : "");
+      // records that come too close to the lens fade instead of clipping through it
+      const near = clamp((depth - 0.16) / 0.3, 0, 1);
+      put(el, "--near", near >= 1 ? "" : near.toFixed(2));
+      put(el, "visibility", near <= 0 ? "hidden" : "");
+    });
+    if (restless > 0.002) section.dataset.settling = "";
+    else delete section.dataset.settling;
+  }
+
+  function snapAll() {
+    SCENE_OBJECTS.forEach((_, i) => DIMS.forEach((k) => springs[i][k].snap(targets[i][k])));
+    const ct = camTarget(performance.now());
+    camSprings.pos.forEach((s, a) => s.snap(ct.pos[a]));
+    camSprings.look.forEach((s, a) => s.snap(ct.look[a]));
+    focusSpring.snap(1e9);
+  }
+
+  /* ---------- directed layer: scroll → requested chapter ---------- */
+  function requested() {
+    if (!st) return { beat: 5, local: 0 };
+    const p = st.progress;
+    let beat = 0;
+    while (beat < BEAT_AT.length && p >= BEAT_AT[beat]) beat++;
+    const a = beat === 0 ? 0 : BEAT_AT[beat - 1];
+    const b = beat < BEAT_AT.length ? BEAT_AT[beat] : 1;
+    return { beat, local: clamp((p - a) / (b - a), 0, 1) };
+  }
+
+  function tick() {
+    const now = performance.now();
+    // the story clock follows real time (a slow device still finishes on schedule)
+    const dt = Math.min(0.1, Math.max(1 / 240, (now - (lastNow || now)) / 1000 || 1 / 60));
+    lastNow = now;
+    if (!master) return;
+    if (!busy && !opts.reduced) {
+      const r = requested();
+      lean = r.local;
+      const goal = BEAT_END[r.beat];
+      if (goal !== time) {
+        if (!visible) {
+          time = goal;
+          master.time(time);
+          snapAll();
+        } else {
+          const cur = segmentOf(time);
+          const ahead = r.beat - cur;
+          // a decision plays out at its own pace; catching up or rewinding is quicker
+          const rate = goal > time ? Math.min(4, 1 + 0.85 * Math.max(0, ahead - 1)) : Math.min(8, 3 + 1.5 * Math.max(0, -ahead - 1));
+          const step = dt * rate;
+          time = goal > time ? Math.min(goal, time + step) : Math.max(goal, time - step);
+          master.time(time);
+        }
+      }
     }
-    stage.dataset.ready = "true";
+    report(stageAt(time));
+    if (visible) {
+      if (blurOn && !forceQuality && time > 0.3 && time < T.s05 && sampled < 90) {
+        sampled++;
+        if (dt > 1 / 24) slowFrames++;
+        if (sampled >= 45 && slowFrames > sampled * 0.5) {
+          blurOn = false;
+          section.dataset.quality = "reduced";
+        }
+      }
+      render(now, dt);
+    }
+  }
+  function killScroll() {
+    st?.kill(false);
+    st = null;
   }
 
-  /* Skip: land directly on the stable composition (S06) for the given record. */
+  let io: IntersectionObserver | null = null;
+  function build() {
+    const keepTime = time;
+    dims = measure(stage);
+    keys = camKeys(dims);
+    setVars();
+    killScroll();
+    if (!opts.reduced) {
+      st = ScrollTrigger.create({ trigger: section, start: "top top", end: "bottom bottom" });
+    }
+    time = opts.reduced ? T.end : keepTime;
+    if (!opts.reduced && keepTime === 0 && st) {
+      // arriving mid-section (reload, deep link): settle at the requested chapter
+      const r = requested();
+      time = BEAT_END[r.beat];
+    }
+    buildMaster();
+    snapAll();
+    render(performance.now(), 1 / 60);
+    report(stageAt(time));
+    stage.dataset.ready = "true";
+    if (!io) {
+      io = new IntersectionObserver((e) => (visible = e[0].isIntersecting), { rootMargin: "120px 0px" });
+      io.observe(section);
+    }
+    if (!opts.reduced) gsap.ticker.add(tick);
+    else gsap.ticker.remove(tick);
+  }
+
+  /* Skip / direct access: land on the stable composition for the given record. */
   function jumpToEnd(album: number) {
     if (opts.reduced) {
-      instantSwap(album);
+      protagonist = album;
+      opts.onSwap(album);
+      buildMaster();
+      snapAll();
+      render(performance.now(), 1 / 60);
       return;
     }
     if (album !== protagonist) {
       protagonist = album;
       opts.onSwap(album);
-      buildScroll();
     }
-    if (!st || !tl) return;
-    window.scrollTo({ top: st.end, behavior: "instant" as ScrollBehavior });
+    time = T.end;
+    buildMaster();
+    if (st) window.scrollTo({ top: st.end, behavior: "instant" as ScrollBehavior });
     ScrollTrigger.update();
-    smooth?.kill();
-    tl.progress(1);
+    snapAll();
+    render(performance.now(), 1 / 60);
+    report("s06");
   }
 
-  function instantSwap(album: number) {
-    protagonist = album;
-    opts.onSwap(album);
-    setFinal();
-  }
-
-  /* S06 · F09/TR02: the same objects travel along the orbit; nothing is cloned or replayed. */
-  let pending: number | null = null;
+  /* S06 · orbital recomposition: same nodes, targets travel the orbit, springs add mass and settle. */
   function recompose(album: number) {
     if (busy) {
-      pending = album; // the latest request wins once the orbit settles
+      pending = album;
       return;
     }
     if (album === protagonist) return;
     if (opts.reduced) {
-      instantSwap(album);
+      jumpToEnd(album);
       return;
     }
     busy = true;
     section.dataset.busy = "true";
     pending = null;
-    killScroll();
     const from = protagonist;
     let steps = (album - from + 4) % 4;
     if (steps === 3) steps = -1;
     const dir = steps > 0 ? -1 : 1;
     const r = gsap.timeline({
       onComplete: () => {
+        protagonist = album;
+        time = T.end;
+        buildMaster();
         busy = false;
         delete section.dataset.busy;
-        protagonist = album;
-        buildScroll();
         if (pending !== null && pending !== album) recompose(pending);
         pending = null;
       },
     });
-    // opacity only: the card keeps keyboard focus while the archive turns
     r.to(ficha, { opacity: 0, y: 8, duration: 0.2, ease: "power1.in" }, 0);
     r.call(() => opts.onSwap(album), [], 0.22);
-
+    // the camera yields a little and returns (it breathes with the orbit)
+    r.to(cam, { dolly: -0.22, side: dir * 0.08, duration: 0.5, ease: "power2.out" }, 0);
+    r.to(cam, { dolly: 0, side: 0, duration: 0.9, ease: "power2.inOut" }, 0.5);
     const order = [from, album, ...[0, 1, 2, 3].filter((a) => a !== from && a !== album)];
     order.forEach((a, k) => {
       const i = coverIndex(a);
-      const el = els[i];
       const o = SCENE_OBJECTS[i];
       const fromTheta = slotAngle(a, from);
       let target = slotAngle(a, album);
-      // every sleeve travels the same way round the orbit (C06), never across it
       if (dir < 0) while (target > fromTheta - 0.01) target -= 360;
       else while (target < fromTheta + 0.01) target += 360;
       const proxy = { theta: fromTheta };
@@ -518,56 +755,48 @@ export function createArchiveScene(opts: Options) {
         proxy,
         {
           theta: target,
-          duration: 0.86 + k * 0.04,
+          duration: 0.9 + k * 0.05,
           ease: k === 1 ? "power3.inOut" : "power2.inOut",
-          onUpdate: () => gsap.set(el, orbitPose(proxy.theta, 1, 0, o, dims)),
+          onUpdate: () => Object.assign(targets[i], orbitPose(proxy.theta, 1, 0, o, dims)),
         },
-        0.03 + k * 0.06,
+        0.03 + k * 0.08,
       );
     });
-    // the rest of the archive turns with the orbit, each ring at its own speed
     const ring = { off: ringOffset };
     const delta = dir * 55 * Math.abs(steps);
     r.to(
       ring,
       {
         off: ringOffset + delta,
-        duration: 1.05,
+        duration: 1.1,
         ease: "sine.inOut",
         onUpdate: () => {
-          els.forEach((el, i) => {
-            const o = SCENE_OBJECTS[i];
+          SCENE_OBJECTS.forEach((o, i) => {
             if (o.kind === "cover") return;
             const p = PARAMS[i];
-            gsap.set(el, orbitPose(p.ring.theta + ring.off * p.ring.speed, p.ring.r, p.ring.y, o, dims, p.ring.rz));
+            Object.assign(targets[i], orbitPose(p.ring.theta + ring.off * p.ring.speed, p.ring.r, p.ring.y, o, dims, p.ring.rz));
           });
         },
         onComplete: () => {
           ringOffset = ring.off;
         },
       },
-      0.02,
+      0.06,
     );
     r.to(els[coverIndex(from)], { "--glass": 0, duration: 0.25 }, 0);
-    r.to(els[coverIndex(album)], { "--glass": 1, duration: 0.35 }, 0.8);
-    // F02 trace runs on its own clock so it never delays the next choice
+    r.to(els[coverIndex(album)], { "--glass": 1, duration: 0.35 }, 1.0);
     r.call(() => {
       gsap.fromTo(echoOf(album), { opacity: 0.8, scale: 1 }, { opacity: 0, scale: 1.13, duration: 0.86, ease: "power2.out" });
-    }, [], 0.95);
-    r.fromTo(
-      ficha,
-      { opacity: 0, y: 8, clipPath: fichaHidden().clipPath },
-      { ...fichaShown, duration: 0.38, ease: "power2.out" },
-      0.98,
-    );
-  }
-
-  function setProtagonist(album: number) {
-    protagonist = album;
+    }, [], 1.15);
+    // the record card waits for the record to settle (springs need a moment after the tween)
+    r.fromTo(ficha, { opacity: 0, y: 8, clipPath: fichaHidden().clipPath }, { ...fichaShown, duration: 0.38, ease: "power2.out" }, 1.25);
   }
 
   function destroy() {
+    gsap.ticker.remove(tick);
     killScroll();
+    io?.disconnect();
+    master?.kill();
     gsap.killTweensOf([cam, ficha, stage, ...els]);
   }
 
@@ -575,7 +804,6 @@ export function createArchiveScene(opts: Options) {
     build,
     jumpToEnd,
     recompose,
-    setProtagonist,
     destroy,
     get stageNow() {
       return lastStage;

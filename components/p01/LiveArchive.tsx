@@ -9,14 +9,14 @@ import styles from "./liveArchive.module.css";
 const count = archive.length;
 const stageNames: Record<StageId, string> = {
   s01: "Archivo latente",
-  s02: "Descomposición",
-  s03: "Aproximación",
-  s04: "Alineación",
+  s02: "Apertura",
+  s03: "Travesía",
+  s04: "Encuentro",
   s05: "Revelación",
   s06: "Continuidad",
 };
 
-/* H02.2 · El archivo vivo — la portada es el resultado del descubrimiento. */
+/* H02.3 · El archivo vivo — el scroll decide, la escena completa cada decisión. */
 export default function LiveArchive() {
   const [selected, setSelected] = useState(0);
   const [stage, setStage] = useState<StageId>("s01");
@@ -196,6 +196,7 @@ export default function LiveArchive() {
             })}
           </div>
         </div>
+        <div className={styles.beam} data-beam="" aria-hidden="true" />
         <div className={styles.veil} aria-hidden="true" />
 
         <div className={styles.heading}>
