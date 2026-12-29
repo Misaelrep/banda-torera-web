@@ -3,20 +3,21 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import Image from "next/image";
 import { archive } from "@/lib/archivo";
-import { SCENE_OBJECTS, createArchiveScene, type ArchiveScene, type StageId } from "./archive/archiveScene";
+import { ALBUMS, AMBIENT_COUNT, FINS, createMemoryScene, type MemoryScene, type SceneState } from "./archive/memoryScene";
 import styles from "./liveArchive.module.css";
 
-const count = archive.length;
-const stageNames: Record<StageId, string> = {
-  s01: "Archivo latente",
-  s02: "Apertura",
-  s03: "Travesía",
-  s04: "Encuentro",
-  s05: "Revelación",
-  s06: "Continuidad",
+const phaseNames: Record<SceneState["phase"], string> = {
+  inicio: "Cámara de resonancia",
+  r01: "R01 · Extracción",
+  r02: "R02 · Orientación",
+  r03: "R03 · Inscripción",
+  r04: "R04 · Portada",
+  r05: "R05 · Ficha",
+  r06: "R06 · Relevo",
+  final: "Archivo completo",
 };
 
-/* Paper thickness: four thin faces between front and back (MAT05). */
+/* Paper thickness: four faces between front and back (MAT05). The right one is the open side. */
 function Edges() {
   return (
     <>
@@ -28,27 +29,48 @@ function Edges() {
   );
 }
 
-/* H02.3 · El archivo vivo — el scroll decide, la escena completa cada decisión. */
+/* The engraving of a red disc: one ring of text cut into the smooth land between label and
+   grooves, and the year on the label. Drawn twice: the lit wall of the cut (offset away from
+   the light) and the cut's floor on top. aria-hidden: it is matter, not content. */
+function Engraving({ id, year, tone }: { id: string; year: string; tone: "hi" | "lo" }) {
+  const r = 206;
+  return (
+    <svg className={tone === "hi" ? styles.etchHi : styles.etchLo} viewBox="0 0 1000 1000" aria-hidden="true">
+      <defs>
+        <path id={`${id}-${tone}`} d={`M500,${500 + r} a${r},${r} 0 1,1 0.01,0`} />
+      </defs>
+      <text className={styles.etchRing} textLength={Math.round(2 * Math.PI * r * 0.86)} lengthAdjust="spacing">
+        <textPath href={`#${id}-${tone}`} startOffset="2.5%">
+          BANDA TORERA DEL VALLE
+        </textPath>
+      </text>
+      <text className={styles.etchYear} x="500" y="612" textAnchor="middle">
+        {year}
+      </text>
+      <circle className={styles.etchCircle} cx="500" cy="500" r="244" />
+    </svg>
+  );
+}
+
+/* H02.5 · La memoria vuelve a girar — una película autónoma: el scroll la inicia,
+   el visitante puede pausar, elegir un año o irse cuando quiera. */
 export default function LiveArchive() {
-  const [selected, setSelected] = useState(0);
-  const [stage, setStage] = useState<StageId>("s01");
+  const [state, setState] = useState<SceneState>({ phase: "inicio", album: 0, playing: false, ended: false, started: false, held: false });
   const [mode, setMode] = useState<"motion" | "static">("motion");
   const [review, setReview] = useState(false);
   const sectionRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const worldRef = useRef<HTMLDivElement>(null);
-  const fichaRef = useRef<HTMLElement>(null);
-  const fichaTitleRef = useRef<HTMLHeadingElement>(null);
-  const sceneRef = useRef<ArchiveScene | null>(null);
-  const entry = archive[selected];
+  const sceneRef = useRef<MemoryScene | null>(null);
+  const entry = archive[state.album];
+  const showCard = state.phase === "r05" || state.held || mode === "static";
 
   useEffect(() => {
     const section = sectionRef.current!;
     const stageEl = stageRef.current!;
     const world = worldRef.current!;
-    const ficha = fichaRef.current!;
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let scene: ArchiveScene | null = null;
+    let scene: MemoryScene | null = null;
     let raf = 0;
     let timer = 0;
     let lastW = 0;
@@ -58,18 +80,9 @@ export default function LiveArchive() {
       const reduced = media.matches;
       setMode(reduced ? "static" : "motion");
       scene?.destroy();
-      const current = createArchiveScene({
-        section,
-        stage: stageEl,
-        world,
-        ficha,
-        reduced,
-        onStage: setStage,
-        onSwap: setSelected,
-      });
+      const current = createMemoryScene({ section, stage: stageEl, world, reduced, onState: setState });
       scene = current;
       sceneRef.current = current;
-      // the layout switch (static <-> sticky) must reach the DOM before measuring
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
         setReview(new URLSearchParams(window.location.search).has("revision"));
@@ -85,7 +98,7 @@ export default function LiveArchive() {
         if (window.innerWidth === lastW && Math.abs(window.innerHeight - lastH) < 120) return;
         lastW = window.innerWidth;
         lastH = window.innerHeight;
-        if (scene && !scene.busy) scene.build();
+        scene?.build();
       }, 160);
     };
 
@@ -102,36 +115,24 @@ export default function LiveArchive() {
     };
   }, []);
 
-  const focusRecord = useCallback(() => {
-    requestAnimationFrame(() => fichaTitleRef.current?.focus({ preventScroll: true }));
-  }, []);
-
-  const select = useCallback(
-    (index: number, focus = false) => {
-      const scene = sceneRef.current;
-      const album = (index + count) % count;
-      if (!scene) return;
-      if (scene.stageNow === "s06" || mode === "static") scene.recompose(album);
-      else scene.jumpToEnd(album);
-      if (focus) focusRecord();
-    },
-    [focusRecord, mode],
-  );
-
-  function skip() {
-    sceneRef.current?.jumpToEnd(selected);
-    focusRecord();
-  }
+  const select = useCallback((index: number) => sceneRef.current?.select(index), []);
 
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
-    if (stage !== "s06") return;
     if (event.key === "ArrowRight") {
       event.preventDefault();
-      select(selected + 1);
+      select(state.album + 1);
     } else if (event.key === "ArrowLeft") {
       event.preventDefault();
-      select(selected - 1);
+      select(state.album - 1);
     }
+  }
+
+  const control = state.ended ? "Volver a recorrer" : state.playing ? "Pausar" : state.started ? "Reanudar" : "Reproducir";
+  function onControl() {
+    const scene = sceneRef.current;
+    if (!scene) return;
+    if (state.ended) scene.replay();
+    else scene.toggle();
   }
 
   return (
@@ -139,181 +140,164 @@ export default function LiveArchive() {
       id="historia"
       ref={sectionRef}
       className={styles.archive}
-      data-stage={stage}
       data-mode={mode}
       aria-labelledby="archive-title"
       onKeyDown={onKeyDown}
     >
       <div className={styles.stage} ref={stageRef}>
-        <canvas className={styles.membrane} data-membrane="" aria-hidden="true" />
-        <div className={styles.spot} aria-hidden="true" />
-
-        <div className={styles.viewport} role="group" aria-label="Exposición de discos del archivo">
+        {/* the resonance chamber: diffuser wall with a membrane band (screen space, parallax) */}
+        <div className={styles.wall} data-wall="" aria-hidden="true">
+          <canvas className={styles.wallCanvas} data-wall-canvas="" />
+        </div>
+        <div className={styles.viewport} aria-hidden="true">
           <div className={styles.world} ref={worldRef}>
-            {/* the room: a floor fading into the MAT08 membrane, a light pool, an enamel ledge, cast shadows */}
-            <div className={styles.floorPlane} data-floor="" aria-hidden="true" />
-            <div className={styles.pool} data-pool="" aria-hidden="true" />
-            {SCENE_OBJECTS.map((o) => (
-              <div key={`sh-${o.id}`} className={styles.castShadow} data-shadow={o.id} aria-hidden="true" />
+            {/* acoustic fins standing off the wall, light pools, shadows */}
+            {FINS.map((f) => (
+              <div key={`fin-${f.x}`} className={styles.fin} data-fin="" />
             ))}
-            <div className={styles.ledge} data-ledge="" aria-hidden="true">
-              <span className={styles.ledgeTop} />
-              <span className={styles.ledgeFront}>
-                <span className={styles.ledgeGlint} />
-              </span>
-            </div>
-            {SCENE_OBJECTS.map((o) => {
-              if (o.kind === "cover") {
-                const album = archive[o.album!];
-                const size = album.year === "2000" ? 640 : 1200;
-                return (
-                  <button
-                    key={o.id}
-                    type="button"
-                    data-obj={o.id}
-                    className={`${styles.obj} ${styles.cover}`}
-                    tabIndex={-1}
-                    aria-label={`Ver ${album.year}: ${album.title}`}
-                    aria-pressed={selected === o.album}
-                    onClick={() => select(o.album!)}
-                  >
-                    <span className={styles.front}>
-                      <Image
-                        src={album.image}
-                        alt=""
-                        width={size}
-                        height={size}
-                        unoptimized
-                        draggable={false}
-                        loading="eager"
-                        className={styles.art}
-                      />
+            {archive.map((a, k) => (
+              <div key={`pool-${a.year}`} className={styles.pool} data-pool={k} />
+            ))}
+            {archive.map((a, k) => (
+              <div key={`sh-${a.year}`} className={styles.shadowGroup}>
+                <div className={styles.castShadow} data-shadow={`j${k}`} />
+                <div className={`${styles.castShadow} ${styles.discShadow}`} data-shadow={`d${k}`} />
+              </div>
+            ))}
+            {Array.from({ length: AMBIENT_COUNT }, (_, i) => (
+              <div key={`amb-${i}`} className={`${styles.amb} ${i % 2 ? styles.ambBlack : styles.ambSleeve}`} data-ambient={i}>
+                <span className={styles.ambFace}>
+                  <span className={styles.shade} />
+                </span>
+              </div>
+            ))}
+            {archive.map((a, k) => (
+              <div key={`ledge-${a.year}`} className={styles.ledge} data-ledge={k}>
+                <span className={styles.ledgeTop} />
+                <span className={styles.ledgeFront}>
+                  <span className={styles.ledgeGlint} />
+                </span>
+              </div>
+            ))}
+
+            {archive.slice(0, ALBUMS).map((album, k) => {
+              const size = album.year === "2000" ? 640 : 1200;
+              return (
+                <div key={album.year} className={styles.pair}>
+                  {/* the red disc: B side, rim, A side with grooves, glint, engraving */}
+                  <div className={styles.disc} data-disc={k}>
+                    <span className={styles.dBack}>
+                      <span className={styles.mouthB} />
                       <span className={styles.shade} />
-                      <span className={`${styles.sheen} ${styles.satin}`} />
-                      <span className={styles.echo} data-echo="" />
+                    </span>
+                    <span className={styles.dCore} />
+                    <span className={styles.dFront}>
+                      <span className={styles.glint} />
+                      <span className={styles.sheenD} />
+                      <span className={styles.spinner}>
+                        <Engraving id={`etch-${album.year}`} year={album.year} tone="hi" />
+                        <Engraving id={`etch-${album.year}`} year={album.year} tone="lo" />
+                      </span>
+                      <span className={styles.rake} />
+                      <span className={styles.mouth} />
+                      <span className={styles.shade} />
+                    </span>
+                  </div>
+                  {/* the sleeve: archive paper on the back, the original cover on the front */}
+                  <div className={styles.jacket} data-jacket={k} onClick={() => select(k)}>
+                    <span className={styles.front}>
+                      <Image src={album.image} alt="" width={size} height={size} unoptimized draggable={false} loading="eager" className={styles.art} />
+                      <span className={styles.shade} />
                     </span>
                     <span className={styles.back}>
                       <span className={styles.fiber} data-fiber="" />
+                      <span className={styles.print}>
+                        <span>Archivo Torera</span>
+                        <span>{album.year}</span>
+                        <span>{album.catalog ? `Nº ${album.catalog}` : album.label}</span>
+                      </span>
                       <span className={styles.shade} />
                     </span>
                     <Edges />
-                    {/* MAT07: a real pane, standing off the sleeve; only the found record wears it */}
-                    <span className={styles.glass} aria-hidden="true">
+                    <span className={styles.glass}>
                       <span className={styles.glassFace} />
                       <span className={`${styles.gEdge} ${styles.gT}`} />
                       <span className={`${styles.gEdge} ${styles.gB}`} />
                       <span className={`${styles.gEdge} ${styles.gL}`} />
                       <span className={`${styles.gEdge} ${styles.gR}`} />
                     </span>
-                  </button>
-                );
-              }
-              if (o.kind === "sleeve") {
-                return (
-                  <div key={o.id} data-obj={o.id} className={`${styles.obj} ${styles.sleeve}`} aria-hidden="true">
-                    <span className={styles.paper}>
-                      <span className={styles.fiber} data-fiber="" />
-                      <span className={styles.shade} />
-                    </span>
-                    <span className={styles.back}>
-                      <span className={styles.fiber} data-fiber="" />
-                      <span className={styles.shade} />
-                    </span>
-                    <Edges />
                   </div>
-                );
-              }
-              return (
-                <div key={o.id} data-obj={o.id} className={`${styles.obj} ${styles.disc}`} aria-hidden="true">
-                  <span className={styles.vinylBack} />
-                  <span className={styles.vinyl}>
-                    <span className={`${styles.sheen} ${styles.groove}`} />
-                    <span className={styles.shade} />
-                  </span>
                 </div>
               );
             })}
           </div>
         </div>
-        <div className={styles.beam} data-beam="" aria-hidden="true" />
-        <div className={styles.veil} aria-hidden="true" />
-        <div className={styles.scrimTop} data-scrim="" aria-hidden="true" />
-        <div className={styles.scrimBottom} data-scrim="" aria-hidden="true" />
+        <div className={styles.exposure} aria-hidden="true" />
+        <div className={styles.scrimTop} aria-hidden="true" />
+        <div className={styles.scrimBottom} aria-hidden="true" />
         <div className={styles.cut} data-cut="" aria-hidden="true" />
 
-        <div className={styles.heading}>
-          <p className={styles.kicker}>El archivo vivo</p>
+        <div className={styles.heading} data-head="">
+          <p className={styles.kicker}>El archivo vivo · 1998 — 2001</p>
           <h2 id="archive-title">La memoria que suena.</h2>
-          <p className={styles.intro} data-intro="">
-            Cuatro discos. Una historia que sigue sonando.
-          </p>
+          <p className={styles.intro}>Cuatro discos, en orden. La historia vuelve a girar.</p>
         </div>
 
-        <article className={styles.ficha} ref={fichaRef} aria-labelledby="ficha-title">
-          <div aria-live="polite" aria-atomic="true">
-            <p className={styles.meta}>Ficha del disco</p>
-            <span className={styles.recordYear}>{entry.year}</span>
-            <h3 id="ficha-title" ref={fichaTitleRef} tabIndex={-1}>
-              {entry.title}
-            </h3>
-            <dl>
+        <article className={styles.ficha} data-ficha="" aria-labelledby="ficha-title" aria-hidden={!showCard}>
+          <p className={styles.meta}>Ficha del disco</p>
+          <span className={styles.recordYear}>{entry.year}</span>
+          <h3 id="ficha-title">{entry.title}</h3>
+          <dl>
+            <div>
+              <dt>Sello</dt>
+              <dd>{entry.label}</dd>
+            </div>
+            {entry.catalog && (
               <div>
-                <dt>Sello</dt>
-                <dd>{entry.label}</dd>
+                <dt>Catálogo</dt>
+                <dd>{entry.catalog}</dd>
               </div>
-              {entry.catalog && (
-                <div>
-                  <dt>Catálogo</dt>
-                  <dd>{entry.catalog}</dd>
-                </div>
-              )}
-            </dl>
-            <p className={styles.source}>Portada original del archivo</p>
-          </div>
-          <div className={styles.stepper} role="group" aria-label="Recorrer el archivo">
-            <button type="button" aria-label="Disco anterior" onClick={() => select(selected - 1)}>
-              ←
-            </button>
-            <button type="button" aria-label="Disco siguiente" onClick={() => select(selected + 1)}>
-              →
-            </button>
-          </div>
+            )}
+          </dl>
+          <p className={styles.source}>Portada original del archivo. El disco rojo es una pieza escultórica de Torera, no una edición histórica.</p>
         </article>
 
         <div className={styles.dock}>
-          <div className={styles.index} role="group" aria-label="Índice del archivo por año">
+          <div className={styles.index} data-index="" role="group" aria-label="Elegir un año del archivo">
             {archive.map((album, index) => (
               <button
                 key={album.year}
                 type="button"
                 aria-label={`${album.year}: ${album.title}`}
-                aria-pressed={selected === index}
-                onClick={() => select(index, true)}
+                aria-current={state.album === index && state.started ? "true" : undefined}
+                data-done={state.started && (index < state.album || state.ended) ? "1" : undefined}
+                onClick={() => select(index)}
               >
                 {album.year}
               </button>
             ))}
           </div>
           <div className={styles.cues}>
-            <p className={styles.scrollHint} data-early="" aria-hidden="true">
-              Desplázate para descubrir <span>↓</span>
-            </p>
-            <p className={styles.orbitHint} data-late="">
-              Elige otro disco: el archivo se recompone.
-            </p>
             {mode === "motion" && (
-              <button type="button" className={styles.skip} onClick={skip} hidden={stage === "s05" || stage === "s06"}>
-                Saltar secuencia <span aria-hidden="true">↓</span>
-              </button>
+              <>
+                <p className={styles.status} aria-hidden="true">
+                  {state.ended ? "Archivo completo. Elige un año para volver a verlo." : !state.started ? "Comienza al llegar." : state.playing ? "" : "En pausa."}
+                </p>
+                <button type="button" className={styles.control} onClick={onControl} data-state={state.ended ? "end" : state.playing ? "play" : "pause"}>
+                  <span className={styles.controlIcon} aria-hidden="true" />
+                  {control}
+                </button>
+              </>
             )}
           </div>
         </div>
         <p className={styles.srOnly} aria-live="polite">
-          {stage === "s06" ? `${entry.year}, ${entry.title}. Portada original.` : ""}
+          {showCard ? `${entry.year}, ${entry.title}. ${entry.label}.` : ""}
         </p>
         {review && (
           <span className={styles.stageTag} aria-hidden="true">
-            {stage.toUpperCase()} · {stageNames[stage]}
+            {state.phase === "inicio" || state.phase === "final" ? "" : `${archive[state.album].year} · `}
+            {phaseNames[state.phase]}
           </span>
         )}
       </div>

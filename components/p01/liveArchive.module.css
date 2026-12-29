@@ -1,217 +1,173 @@
-/* H02.3 · El archivo vivo — descubrimiento dirigido (sobre H02.2).
-   MAT05 papel de archivo (fundas, ficha) · MAT06 esmalte rojo (etiquetas, huella, índice)
-   MAT07 cristal óptico (solo en el disco revelado, sobre el margen) · MAT08 membrana acústica (fondo)
-   L01 claroscuro + L05 luz museográfica + L02 luz rasante en cantos. */
+/* H02.5 · La memoria vuelve a girar.
+   Una cámara de resonancia (MAT08 + geometría acústica en grafito) donde cuatro discos rojos
+   escultóricos salen de sus fundas de archivo (MAT05), giran hacia el visitante, muestran su
+   inscripción grabada y ceden el primer plano a la portada original, protegida por cristal
+   (MAT07) sobre una repisa de esmalte (MAT06).
+   Luz: clave direccional neutra (L01), rasante en R02–R03 (L02), contraluz (L04 controlada),
+   museográfica neutra sobre las portadas (L05). El rojo queda para el disco y el esmalte. */
 
 .archive {
-  --ink: #180f0d;
-  --paper: #e9dcc3;
-  --red: #c64a43;
-  --enamel: #a3201f;
-  --muted: #c1b1a1;
+  --ivory: #efe7d8;
+  --graphite: #15161a;
+  --red: #c8352f;
+  --muted: #a9a59d;
   --hdr: 80px;
   position: relative;
-  height: 430svh;
-  background: #100d0c;
+  height: max(100svh, 640px);
+  background: #08090b;
   scroll-margin-top: 0;
 }
 
 .stage {
   --S: 400px;
-  --prot-x: 0px;
-  --prot-y: 0px;
-  --spot: 0;
-  --veil: 0.5;
-  position: sticky;
-  top: 0;
-  height: 100svh;
+  --exposure: 0;
+  position: relative;
+  height: 100%;
   overflow: hidden;
   isolation: isolate;
   background:
-    radial-gradient(ellipse 70% 55% at 50% 48%, #2a211c 0, #171210 58%, #0c0a09 100%);
-}
-
-/* MAT08 · membrana acústica: carbon, matte, a micro-weave that breaks up through a faint noise
-   (never a visible tile), absorbing light; it drifts with the camera as a far surface would. */
-.membrane {
-  position: absolute;
-  left: -4%;
-  top: -4%;
-  width: 108%;
-  height: 108%;
-  opacity: 0.85;
-  pointer-events: none;
-}
-/* L05: museum light focused on where the protagonist will stand. */
-.spot {
-  position: absolute;
-  inset: 0;
-  opacity: var(--spot);
-  will-change: opacity;
-  background:
-    radial-gradient(
-      calc(var(--S) * 1.15) calc(var(--S) * 1.05) at calc(50% + var(--prot-x)) calc(50% + var(--prot-y)),
-      #f0cfa233 0,
-      #d4a8731a 42%,
-      transparent 72%
-    ),
-    linear-gradient(
-      172deg,
-      transparent 0 calc(50% + var(--prot-x) - var(--S) * 0.4),
-      transparent 100%
-    );
-  pointer-events: none;
-}
-/* L02: a grazing beam that crosses the stage as the record is found (S04→S05). */
-.beam {
-  position: absolute;
-  inset: -10% -30%;
-  z-index: 2;
-  opacity: 0;
-  background: linear-gradient(
-    104deg,
-    transparent 0 calc(50% + var(--prot-x) * 0.6 - var(--S) * 0.9),
-    #f3d4a814 calc(50% + var(--prot-x) * 0.6 - var(--S) * 0.45),
-    #f6dcb426 calc(50% + var(--prot-x) * 0.6),
-    #f3d4a80c calc(50% + var(--prot-x) * 0.6 + var(--S) * 0.4),
-    transparent calc(50% + var(--prot-x) * 0.6 + var(--S) * 0.8)
-  );
-  mix-blend-mode: screen;
-  will-change: transform, opacity;
-  pointer-events: none;
-}
-/* L01: claroscuro veil above the objects, below the interface. */
-.veil {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  opacity: var(--veil);
-  background: radial-gradient(ellipse 62% 60% at calc(50% + var(--prot-x) * 0.5) 50%, transparent 30%, #070505 100%);
-  will-change: opacity;
-  pointer-events: none;
-}
-
-/* Legibility (H02.3.1): carbon scrims behind the heading and the dock; they deepen when a light
-   sleeve crosses near the lens (--glare from the scene) and never sit over the record card. */
-.scrimTop,
-.scrimBottom {
-  position: absolute;
-  z-index: 2;
-  pointer-events: none;
-  will-change: opacity;
-}
-.scrimTop {
-  left: 0;
-  top: 0;
-  width: min(760px, 70%);
-  height: calc(var(--hdr) + 230px);
-  background: radial-gradient(ellipse 80% 80% at 0% 30%, #0b0807f2 0, #0b0807b0 45%, transparent 75%);
-  opacity: calc(0.35 + var(--glare, 0) * 0.65);
-}
-.scrimBottom {
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 150px;
-  background: linear-gradient(0deg, #0b0807f0 0, #0b0807a8 50%, transparent);
-  opacity: calc(0.45 + var(--glare, 0) * 0.55);
-}
-/* TR05: going back more than one chapter is a brief, clean cut */
-.cut {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  background: #0b0807;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
+    /* the floor: a darker plane under the records, reading only as a falloff */
+    linear-gradient(transparent 62%, #050607 100%),
+    radial-gradient(ellipse 80% 70% at 50% 46%, #131519 0, #0b0c0e 62%, #060708 100%);
 }
 
 .viewport {
   position: absolute;
   inset: 0;
-  z-index: 1;
   perspective: var(--persp, 1200px);
   perspective-origin: 50% 50%;
+  pointer-events: none;
 }
 .world {
   position: absolute;
-  inset: 0;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
   transform-style: preserve-3d;
-  visibility: hidden;
+  will-change: transform;
+}
+.pair,
+.shadowGroup { display: contents; }
+
+/* ---------- the resonance chamber ---------- */
+.wall {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  will-change: transform;
   pointer-events: none;
 }
-.stage[data-ready] .world { visibility: visible; }
+.wallCanvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* acoustic fins: graphite blades standing off the wall; their front edge catches the key light */
+.fin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  backface-visibility: visible;
+  background:
+    linear-gradient(90deg, #5b616b 0 1px, #23262b 1px 3px, #16181b 3px, #0e0f11 70%, #0b0c0d),
+    #111214;
+  will-change: transform;
+}
+.fin::after {
+  /* top and bottom of the blade fall into penumbra (painted, not masked) */
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#08090b 0, transparent 22% 72%, #08090b 100%);
+}
 
-.obj {
+/* L05 on the wall: a neutral museum light behind each composition */
+.pool {
+  position: absolute;
+  left: -200px;
+  top: -200px;
+  width: 400px;
+  height: 400px;
+  background: radial-gradient(closest-side, #ece9e33a, #ece9e314 50%, transparent);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+.castShadow {
+  position: absolute;
+  left: -100px;
+  top: -100px;
+  width: 200px;
+  height: 200px;
+  background: radial-gradient(closest-side, #000000d8, #00000070 45%, transparent);
+  visibility: hidden;
+  will-change: transform, opacity;
+}
+.discShadow { border-radius: 50%; }
+
+/* ambient archive (H02.3 decomposition), single leaves */
+.amb {
   position: absolute;
   left: 50%;
   top: 50%;
   width: var(--S);
   height: var(--S);
   margin: calc(var(--S) / -2) 0 0 calc(var(--S) / -2);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
   transform-style: preserve-3d;
   will-change: transform;
-  --t: calc(var(--S) * 0.016);
-  --shade: 0.5;
-  --glass: 0;
-  --spec: 0;
-  --ha: 0deg;
-  --hx: 0%;
-  --hy: 0%;
-  --fib: 0.4;
 }
-/* rack focus and near-lens fade live on the leaves: a filter or opacity on .obj
-   would flatten the sleeve (front, back, edges) into one plane */
-.front,
-.back,
-.paper,
-.edge,
-.vinyl,
-.vinylBack {
+.ambFace {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
   filter: var(--f, none);
-  opacity: var(--near, 1);
+  opacity: var(--amb, 1);
 }
+.ambSleeve .ambFace { background: linear-gradient(135deg, #d9d0c0, #b8ae9c); }
+.ambBlack .ambFace {
+  inset: 2%;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #050505 0 2%, #2a2a2c 2.5% 14%, transparent 14.5%),
+    repeating-radial-gradient(circle, #0f0f10 0 1px, #19191b 1.4px 2.6px);
+}
+.ambBlack .ambFace .shade { border-radius: 50%; }
+
 .shade {
   position: absolute;
   inset: 0;
-  /* a warm umber, not grey: paper in shadow keeps its colour */
-  background: #140b06;
-  opacity: var(--shade);
-  will-change: opacity;
+  background: #0b0b0c;
+  opacity: var(--shade, 0.4);
   pointer-events: none;
-}
-/* specular layers are moved and faded by the light model (compositor-only properties) */
-.sheen {
-  position: absolute;
-  display: none;
-  pointer-events: none;
-  opacity: var(--spec);
-  will-change: transform, opacity;
 }
 
-/* ---------- MAT05 · papel de archivo ----------
-   Warm ivory, fine fibre, matte: it answers the key light only with diffuse brightness (--shade)
-   and shows its fibre when the light grazes (--fib). Thickness: four edge faces. */
-.cover {
+/* ---------- MAT05 · the sleeve (archive paper back, original cover front) ---------- */
+.jacket {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--S);
+  height: var(--S);
+  margin: calc(var(--S) / -2) 0 0 calc(var(--S) / -2);
+  transform-style: preserve-3d;
+  will-change: transform;
   pointer-events: auto;
   cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
+  --t: calc(var(--S) * 0.022);
+  --shade: 0.5;
+  --fib: 0.4;
+  --glass: 0;
 }
 .front,
-.back,
-.paper {
+.back {
   position: absolute;
   inset: 0;
-  backface-visibility: hidden;
   overflow: hidden;
+  backface-visibility: hidden;
 }
 .front {
-  background: #e3d3b5;
+  background: #ddd5c6;
   transform: translateZ(calc(var(--t) / 2));
 }
 .art {
@@ -221,13 +177,12 @@
   object-fit: cover;
   user-select: none;
 }
-.back,
-.paper {
-  background:
-    radial-gradient(120% 90% at 18% 10%, #f6ecd6 0, #e9dcc0 45%, #d6c5a2 100%);
+.jacket .shade { background: #0d0c0b; }
+/* archive paper: warm ivory, not yellowed; matte; the fibre reads only when the light grazes */
+.back {
+  transform: rotateY(180deg) translateZ(calc(var(--t) / 2));
+  background: radial-gradient(130% 100% at 20% 12%, #f1ebdf 0, #e6ddcd 50%, #d3c8b5 100%);
 }
-.paper { transform: translateZ(calc(var(--t) / 2)); }
-.back { transform: rotateY(180deg) translateZ(calc(var(--t) / 2)); }
 .fiber {
   position: absolute;
   inset: 0;
@@ -235,37 +190,37 @@
   opacity: var(--fib);
   pointer-events: none;
 }
-/* inner sleeve: a die-cut window with a real paper edge and its contact shadow on the disc */
-.paper::before {
-  content: "";
+/* the archive's own stamp, printed in ink on the sleeve (it never names a fake edition) */
+.print {
   position: absolute;
-  inset: 34%;
-  border-radius: 50%;
-  background: radial-gradient(circle, #7d1a17 0 31%, #120d0b 33% 100%);
-  box-shadow: inset 0 3px 7px #000d, inset 0 -1px 0 #ffffff1c, 0 0 0 1px #9b85609c, 0 1px 0 1px #fff4dc55;
-  z-index: 1;
+  left: 9%;
+  top: 8%;
+  right: 9%;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--S) * 0.012);
+  padding-top: calc(var(--S) * 0.02);
+  border-top: 1px solid #5a4f4270;
+  font: calc(var(--S) * 0.032) / 1.1 DMMono, monospace;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #4f463c;
+  opacity: 0.85;
 }
-.paper::after {
-  content: "";
-  position: absolute;
-  left: 8%;
-  right: 8%;
-  top: 9%;
-  height: 1px;
-  background: #8b734f55;
-  box-shadow: 0 6px 0 #8b734f38, 0 12px 0 #8b734f24;
+.print span:nth-child(2) {
+  font: 700 calc(var(--S) * 0.09) / 1 Space, sans-serif;
+  letter-spacing: -0.04em;
+  color: #3e362e;
 }
-/* edges: the paper's thickness, lit from above-left (same key light as everything else).
-   Only the edges turned to the lens are drawn (data-ex / data-ey from the scene). */
 .edge {
   position: absolute;
   backface-visibility: visible;
   display: none;
 }
-.obj[data-ex="l"] > .eL,
-.obj[data-ex="r"] > .eR,
-.obj[data-ey="t"] > .eT,
-.obj[data-ey="b"] > .eB { display: block; }
+.jacket[data-ex="l"] > .eL,
+.jacket[data-ex="r"] > .eR,
+.jacket[data-ey="t"] > .eT,
+.jacket[data-ey="b"] > .eB { display: block; }
 .eL,
 .eR {
   top: 0;
@@ -273,8 +228,8 @@
   height: 100%;
   margin-left: calc(var(--t) / -2);
 }
-.eL { left: 0; transform: rotateY(90deg); background: linear-gradient(#fbf3e2, #d9c8a6 70%, #b7a27c); }
-.eR { left: 100%; transform: rotateY(90deg); background: linear-gradient(#cdbb97, #a8926b 70%, #7d6a4c); }
+.eL { left: 0; transform: rotateY(90deg); background: linear-gradient(#fbf7ee, #ddd3c1 70%, #bdb19c); }
+.eR { left: 100%; transform: rotateY(90deg); background: linear-gradient(#cfc4b0, #a99d88 70%, #7e735f); }
 .eT,
 .eB {
   left: 0;
@@ -282,103 +237,40 @@
   height: var(--t);
   margin-top: calc(var(--t) / -2);
 }
-.eT { top: 0; transform: rotateX(90deg); background: linear-gradient(90deg, #fff8ea, #eadcbd); }
-.eB { top: 100%; transform: rotateX(90deg); background: linear-gradient(90deg, #8f7b58, #6a5a40); }
-.obj[data-lit] .sheen { display: block; }
-/* original covers are printed paper: a soft, broad satin response only — never on the found record */
-.satin {
-  inset: 0;
-  background: radial-gradient(closest-side, #fff8ec2e, #fff8ec10 45%, transparent);
-  transform: translate(var(--hx), var(--hy));
-}
+.eT { top: 0; transform: rotateX(90deg); background: linear-gradient(90deg, #fffcf4, #e9e1d1); }
+.eB { top: 100%; transform: rotateX(90deg); background: linear-gradient(90deg, #8f846f, #6b6252); }
 
-/* ---------- vinyl (ambient records, not historical editions) ----------
-   Black, grooved, three layers deep for a visible rim; the groove reflection is anisotropic:
-   a bow-tie that turns with the half-vector between key light and lens (--ha). */
-.disc { pointer-events: none; }
-.vinyl,
-.vinylBack {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  overflow: hidden;
-}
-.vinyl {
-  transform: translateZ(calc(var(--t) * 0.35));
-  background:
-    radial-gradient(circle, #0c0b0a 0 2%, #8e1d1b 2.4% 14.6%, #5e1210 15% 15.4%, #151312 15.8% 17%, transparent 17.4%),
-    radial-gradient(circle, transparent 0 31%, #2a26244a 31.3% 31.8%, transparent 32.2% 46%, #2a26244a 46.3% 46.8%, transparent 47.2% 60%, #2a26244a 60.3% 60.8%, transparent 61.2% 78%, #2a262455 78.3% 78.8%, transparent 79.2%),
-    repeating-radial-gradient(circle, #101010 0 0.9px, #1a1918 1.1px 1.7px, #121212 1.9px 2.5px),
-    #0d0c0c;
-  box-shadow: inset 0 0 0 1px #3a3633, inset 0 0 0 calc(var(--S) * 0.03) #0a0909;
-}
-
-.vinylBack {
-  transform: translateZ(calc(var(--t) * -0.35));
-  background:
-    radial-gradient(circle, #0c0b0a 0 2%, #5d1412 2.4% 14.6%, transparent 15%),
-    repeating-radial-gradient(circle, #0e0e0e 0 1.1px, #151413 1.4px 2.4px),
-    #0a0a0a;
-}
-/* the matte paper label is painted on top of the glint, so the glint stays on the grooves */
-.groove {
-  inset: 0;
-  border-radius: 50%;
-  background:
-    radial-gradient(circle, #0c0b0a 0 2%, #8e1d1b 2.4% 14.6%, #5e1210 15% 15.4%, #151312 15.8% 17%, transparent 17.4%),
-    conic-gradient(
-    from 0deg,
-    transparent 0 14deg,
-    #f2ece41f 24deg,
-    #fffaf242 30deg,
-    #f2ece41f 36deg,
-    transparent 46deg 194deg,
-    #f2ece41a 204deg,
-    #fffaf236 210deg,
-    #f2ece41a 216deg,
-    transparent 226deg
-  );
-  transform-origin: 50% 50%;
-  transform: rotate(var(--ha));
-}
-
-
-/* ---------- MAT07 · cristal óptico ----------
-   A pane standing off the sleeve (parallax separates them), with polished edges that show its
-   thickness off-axis and one controlled reflection that slides with the viewing angle. No
-   refraction: it would distort the original art. */
+/* ---------- MAT07 · optical glass in front of the presented cover ---------- */
 .glass {
   position: absolute;
   display: none;
-  /* the pane stands on the enamel ledge: no overhang below the sleeve */
   inset: -5.5% -5.5% -1.5%;
   transform: translateZ(calc(var(--S) * 0.075));
   transform-style: preserve-3d;
   pointer-events: none;
   --gt: calc(var(--S) * 0.034);
 }
-.obj[data-glazed] > .glass { display: block; }
+.jacket[data-glazed] > .glass { display: block; }
 .glassFace,
 .gEdge {
   position: absolute;
-  opacity: calc(var(--glass) * var(--near, 1));
-  filter: var(--f, none);
+  opacity: var(--glass);
   backface-visibility: visible;
 }
 .glassFace {
   inset: 0;
   overflow: hidden;
   box-shadow:
-    inset 1px 1px 0 #fbfffdcc,
-    inset -1px -1px 0 #7d8f8b99,
-    inset 0 0 0 3px #dfeeea14,
-    inset 0 0 calc(var(--S) * 0.05) #a9c4bf24;
+    inset 1px 1px 0 #ffffffd0,
+    inset -1px -1px 0 #8da09d90,
+    inset 0 0 0 3px #e6f2ef12;
 }
+/* one precise reflection that slides with the viewing angle; never over the art's centre */
 .glassFace::before {
   content: "";
   position: absolute;
   inset: -40% -80%;
-  background: linear-gradient(112deg, transparent 40%, #ffffff0c 45%, #ffffff26 47%, #ffffff0c 49%, transparent 54%);
+  background: linear-gradient(112deg, transparent 41%, #ffffff10 45.5%, #ffffff2e 47%, #ffffff10 48.5%, transparent 53%);
   transform: translateX(var(--gx, 0%));
   will-change: transform;
 }
@@ -389,8 +281,8 @@
   height: var(--gt);
   margin-top: calc(var(--gt) / -2);
 }
-.gT { top: 0; transform: rotateX(90deg); background: linear-gradient(90deg, #cfe0dc, #f8fffd 40%, #9fb5b0); }
-.gB { top: 100%; transform: rotateX(90deg); background: linear-gradient(90deg, #6f827e, #9db2ad 55%, #55625f); }
+.gT { top: 0; transform: rotateX(90deg); background: linear-gradient(90deg, #d5e3e0, #fbffff 40%, #a3b7b3); }
+.gB { top: 100%; transform: rotateX(90deg); background: linear-gradient(90deg, #6c7f7b, #9cb0ab 55%, #53605d); }
 .gL,
 .gR {
   top: 0;
@@ -398,97 +290,210 @@
   width: var(--gt);
   margin-left: calc(var(--gt) / -2);
 }
-.gL { left: 0; transform: rotateY(90deg); background: linear-gradient(#f3fbf9, #b9ccc8 60%, #7d918c); }
-.gR { left: 100%; transform: rotateY(90deg); background: linear-gradient(#a7bbb6, #6c7f7b 60%, #4d5a57); }
-/* F02: residual trace after the reveal, once. */
-.echo {
+.gL { left: 0; transform: rotateY(90deg); background: linear-gradient(#f5fcfb, #bdcfcb 60%, #7d918c); }
+.gR { left: 100%; transform: rotateY(90deg); background: linear-gradient(#a9bdb8, #6c7f7b 60%, #4d5a57); }
+
+/* ---------- the red disc (sculptural, Torera) ----------
+   Deep red with fine concentric grooves and track bands; a smooth land carries the engraving;
+   a matte label; a thick rim between A and B sides. The groove glint is anisotropic and turns
+   with the half-vector (--ha); the engraving's lit wall is offset away from the light. */
+.disc {
   position: absolute;
-  inset: -14px;
-  border: 1px solid #e0574c;
-  box-shadow: 0 0 14px #c6372f66;
-  opacity: 0;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--S) * 0.97);
+  height: calc(var(--S) * 0.97);
+  margin: calc(var(--S) * -0.485) 0 0 calc(var(--S) * -0.485);
+  transform-style: preserve-3d;
+  will-change: transform;
+  visibility: hidden;
+  --td: calc(var(--S) * 0.013);
+  --shade: 0.4;
+  --spec: 0;
+  --etch: 0.4;
+  --spin: 0deg;
+}
+.disc[data-show] { visibility: visible; }
+.dFront,
+.dBack,
+.dCore {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  overflow: hidden;
+}
+.dCore {
+  background: #2a0306;
+  box-shadow: inset 0 0 0 1px #6d0c12;
+}
+.dFront,
+.dBack {
+  backface-visibility: hidden;
+  background:
+    /* rim: a polished bevel, slightly lighter, then the outer lip */
+    radial-gradient(circle, transparent 0 95.6%, #b0242b 96.2%, #6a070d 97.8%, #3a0307 99.4%),
+    /* track bands: smooth gaps between songs */
+    radial-gradient(circle, transparent 0 62%, #a01a22 62.4% 63%, transparent 63.4% 74%, #a01a22 74.4% 75%, transparent 75.4% 86%, #9d1820 86.4% 87%, transparent 87.4%),
+    /* depth of the lacquer: deeper toward the rim, warmer by the land */
+    radial-gradient(circle, transparent 0 48%, #00000000 52%, #1a000428 80%, #1a000450 95%),
+    /* concentric grooves: crest, flank, valley */
+    repeating-radial-gradient(circle, #570610 0 0.7px, #93131c 1px 1.35px, #6c0911 1.7px 2.4px),
+    #730a12;
+}
+.dFront {
+  transform: translateZ(calc(var(--td) / 2));
+  /* contraluz: the upper edge catches the back light */
+  box-shadow: inset 0 2px 1px -1px rgb(255 214 204 / calc(var(--rim, 0) * 0.85));
+}
+.dBack {
+  transform: rotateY(180deg) translateZ(calc(var(--td) / 2));
+  background:
+    radial-gradient(circle, #050304 0 1.7%, #5d0a0f 2% 32.6%, #3a0408 33% 33.6%, transparent 34%),
+    radial-gradient(circle, transparent 0 95.6%, #9a1e25 96.2%, #5a060b 97.8%, #300206 99.4%),
+    repeating-radial-gradient(circle, #5e080d 0 0.8px, #760e15 1px 1.5px, #64080d 1.7px 2.3px),
+    #6a0a10;
+}
+.dFront .shade,
+.dBack .shade { background: #120204; border-radius: 50%; }
+/* anisotropic groove glint: a bow-tie that turns with the light, only on the grooves */
+.glint {
+  position: absolute;
+  inset: 0;
+  display: none;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0 12deg,
+    #ffd6cf20 22deg,
+    #fff0ec55 29deg,
+    #ffd6cf20 36deg,
+    transparent 46deg 192deg,
+    #ffd6cf1c 202deg,
+    #fff0ec48 209deg,
+    #ffd6cf1c 216deg,
+    transparent 226deg
+  );
+  transform: rotate(var(--ha, 0deg));
+  opacity: var(--spec);
+  will-change: transform, opacity;
+}
+.disc[data-lit] .glint { display: block; }
+/* broad lacquer reflection: the key light mirrored in the surface, sliding with the view */
+.sheenD {
+  position: absolute;
+  inset: -40%;
+  display: none;
+  background: radial-gradient(16% 12% at 50% 50%, #ffe9e42a, #ffd2c80c 50%, transparent 72%);
+  transform: translate(var(--hx, 0%), var(--hy, 0%));
+  opacity: var(--gloss, 0);
+  will-change: transform, opacity;
+}
+.disc[data-lit] .sheenD { display: block; }
+/* label and land turn with the disc (the grooves are symmetric and need not) */
+.spinner {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  transform: rotate(var(--spin));
+  will-change: transform;
+  background:
+    /* spindle hole */
+    radial-gradient(circle, #040304 0 1.7%, #2a0306 2% 2.3%, transparent 2.6%),
+    /* label: bead-blasted matte red, slightly deeper */
+    radial-gradient(circle, #7e0c13 0 30%, #6a0910 31.5%, #3a0407 32.5% 33%, transparent 33.3%),
+    /* land: smooth, a polished band that carries the engraving */
+    radial-gradient(circle, #9c1219 33.3% 34.5%, #8e0f17 40%, #970f18 46.6%, #3a0407 47.1% 47.6%, transparent 48%);
+}
+.etchHi,
+.etchLo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+/* the lit wall of the cut: it only shows where it is not covered by the floor */
+.etchHi {
+  transform: translate(var(--ex, 0px), var(--ey, 0px));
+  opacity: var(--etch);
+  will-change: transform, opacity;
+}
+.etchHi text,
+.etchHi circle { fill: #ffb9ad; stroke: none; }
+.etchHi .etchCircle { fill: none; stroke: #ffb9ad; stroke-width: 2.2; }
+.etchLo text { fill: #2c0306; }
+.etchLo .etchCircle { fill: none; stroke: #2c0306; stroke-width: 2.4; }
+.etchRing {
+  font: 700 45px Space, sans-serif;
+  letter-spacing: 0.06em;
+}
+.etchYear {
+  font: 400 34px DMMono, monospace;
+  letter-spacing: 0.18em;
+}
+/* L02: the raking light crossing the surface */
+.rake {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  opacity: var(--rka, 0);
   pointer-events: none;
 }
-.cover:focus-visible { outline: none; }
-.cover:focus-visible .front { outline: 2px solid #f2c7a5; outline-offset: 16px; }
+.rake::before {
+  content: "";
+  position: absolute;
+  inset: 0 -60%;
+  background: linear-gradient(98deg, transparent 38%, #ffcfc61c 45%, #ffe7e240 50%, #ffcfc61c 55%, transparent 62%);
+  transform: translateX(var(--rk, -130%));
+  will-change: transform;
+}
+/* contact shadow at the sleeve's lip while the disc is still inside */
+.mouth,
+.mouthB {
+  position: absolute;
+  inset: -50%;
+  background: linear-gradient(90deg, #000000a0 0 48%, #00000040 50.5%, transparent 54%);
+  opacity: var(--inside, 0);
+  pointer-events: none;
+}
+.mouth { transform: rotate(var(--ma, 0deg)) translateX(var(--mx, 0px)); }
+.mouthB { transform: rotate(var(--mab, 0deg)) translateX(var(--mx, 0px)); }
 
-/* ---------- the room (MAT08 + light) ----------
-   Planes are small elements scaled up by the scene: their content is smooth light, so the
-   scale costs no detail. No grid, no horizon: the floor dissolves into penumbra and the MAT08 membrane is the far wall. */
-.floorPlane,
-.pool,
-.castShadow,
+/* ---------- MAT06 · enamel ledge under each presented cover ---------- */
 .ledge {
   position: absolute;
   left: 50%;
   top: 50%;
-  pointer-events: none;
-}
-
-.floorPlane {
-  width: 1000px;
-  height: 1400px;
-  margin: -700px 0 0 -500px;
-  /* fades to nothing at its own edges (a gradient, not a mask: masks cost a render pass) */
-  background:
-    /* the key light reaching the floor around the collection: where the cast shadows fall */
-    radial-gradient(30% 20% at 46% 50%, #4d392b52, transparent 85%),
-    radial-gradient(22% 16% at 50% 70%, #3a2b2138, transparent 80%),
-    radial-gradient(50% 50% at 50% 60%, #120e0cf2 0, #110d0bc8 40%, #0f0c0a55 75%, transparent 100%);
-  will-change: transform;
-}
-/* L05 on the floor: the pool of museum light under the place where the record stands */
-.pool {
-  width: 600px;
-  height: 600px;
-  margin: -300px 0 0 -300px;
-  background: radial-gradient(closest-side, #f3cf9c2e, #c08a5414 55%, transparent);
-  opacity: var(--spot, 0);
-  will-change: transform, opacity;
-}
-/* cast shadows on the floor, projected from the same key light */
-.castShadow {
-  width: 200px;
-  height: 200px;
-  margin: -100px 0 0 -100px;
-  background: radial-gradient(closest-side, #000000d0, #00000070 45%, transparent);
-  will-change: transform, opacity;
-}
-
-/* ---------- MAT06 · esmalte rojo ----------
-   One museographic piece: the ledge the found record rests on. Deep opaque red over metal,
-   a crisp highlight that slides with the viewpoint, a top face that takes the key light. */
-.ledge {
   width: 0;
   height: 0;
   transform-style: preserve-3d;
+  visibility: hidden;
   will-change: transform;
 }
 .ledgeTop,
 .ledgeFront {
   position: absolute;
-  /* it appears with the museum light, never before (opacity on the leaves keeps the 3D) */
-  opacity: var(--spot, 0);
   left: calc(var(--S) * -0.6);
   width: calc(var(--S) * 1.2);
   overflow: hidden;
+  opacity: var(--on, 0);
 }
 .ledgeFront {
   top: 0;
   height: calc(var(--S) * 0.05);
   border-radius: 0 0 calc(var(--S) * 0.012) calc(var(--S) * 0.012);
-  background:
-    linear-gradient(#ff8a7a 0, #d0332b 9%, #9f1d19 34%, #7c1412 70%, #4a0a09 100%);
+  background: linear-gradient(#ff9d90 0, #d63a31 8%, #a8211c 34%, #7f1512 72%, #3f0807 100%);
   box-shadow: 0 calc(var(--S) * 0.03) calc(var(--S) * 0.05) #000c;
 }
 .ledgeGlint {
   position: absolute;
-  top: 10%;
+  top: 9%;
   left: 0;
-  width: 18%;
+  width: 16%;
   height: 22%;
   border-radius: 50%;
-  background: radial-gradient(closest-side, #fff4ef, #ffd2c600 100%);
+  background: radial-gradient(closest-side, #fff7f4, #ffd8ce00 100%);
   opacity: var(--lspec, 0.6);
   transform: translateX(var(--lx, 240%));
   will-change: transform, opacity;
@@ -500,7 +505,41 @@
   transform: rotateX(90deg);
   background:
     linear-gradient(90deg, transparent 4%, #00000070 9% 91%, transparent 96%) center 40% / 100% 46% no-repeat,
-    linear-gradient(#b52922, #d84a3c 50%, #c13a30);
+    linear-gradient(#b9271f, #df4a3b 50%, #c3372d);
+}
+
+/* ---------- light and veils ---------- */
+.exposure {
+  position: absolute;
+  inset: 0;
+  background: #060708;
+  opacity: calc((1 - var(--exposure)) * 0.9);
+  pointer-events: none;
+}
+.scrimTop,
+.scrimBottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+}
+.scrimTop {
+  top: 0;
+  height: 34%;
+  background: linear-gradient(#060708e6, #06070800);
+}
+.scrimBottom {
+  bottom: 0;
+  height: 26%;
+  background: linear-gradient(#06070800, #060708e0);
+}
+.cut {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: #060708;
+  opacity: 0;
+  visibility: hidden;
 }
 
 /* ---------- interface ---------- */
@@ -509,113 +548,93 @@
   z-index: 3;
   top: calc(var(--hdr) + clamp(22px, 4vh, 44px));
   left: 5%;
-  max-width: 30ch;
+  max-width: 34ch;
   pointer-events: none;
+  --head: 1;
 }
 .kicker {
-  font-family: DMMono, monospace;
-  font-size: 12px;
+  font: 12px/1.3 DMMono, monospace;
   letter-spacing: 0.13em;
   text-transform: uppercase;
-  color: #e09a8b;
+  color: #e07a6f;
   margin: 0 0 12px;
 }
-.kicker,
-.intro,
-.scrollHint,
-.orbitHint,
-.index button { text-shadow: 0 1px 10px #000, 0 0 2px #000; }
 .archive .heading h2 {
   font-size: clamp(34px, 3.3vw, 54px);
   line-height: 1;
   letter-spacing: -0.05em;
+  color: var(--ivory);
+  opacity: var(--head);
   text-shadow: 0 2px 24px #000;
 }
 .intro {
   color: var(--muted);
   line-height: 1.5;
   margin: 12px 0 0;
-  max-width: 26ch;
+  max-width: 30ch;
+  opacity: var(--head);
 }
 
-/* MAT05 record card: appears only once the composition is still. */
+/* R05 · the record card: deep graphite, ivory type, contained red accents */
 .ficha {
   position: absolute;
   z-index: 3;
-  left: max(calc(50% + var(--prot-x) + var(--S) / 2 + 48px), 59%);
-  top: calc(50% + var(--prot-y));
-  translate: 0 -50%;
-  width: min(400px, 30vw);
-  padding: 22px 24px 18px;
-  color: var(--ink);
-  background:
-    repeating-linear-gradient(0deg, #836b491c 0 1px, transparent 1px 5px),
-    linear-gradient(120deg, #f2e7d1, #dccdaf);
-  border: 1px solid #efe4ca;
-  box-shadow: 0 3px 0 #7d6a4e, 0 22px 50px #000a;
+  left: 61%;
+  top: 50%;
+  translate: 0 calc(-50% + var(--settle, 0px));
+  width: min(380px, 29vw);
+  padding: 24px 26px 20px;
+  color: var(--ivory);
+  background: linear-gradient(160deg, #1d1f24, #131418 70%);
+  border: 1px solid #2c2f36;
+  box-shadow: 0 1px 0 #ffffff0d inset, 0 24px 60px #000c;
+  opacity: 0;
   visibility: hidden;
 }
 .ficha::before {
   content: "";
   position: absolute;
-  left: -1px;
-  top: -1px;
-  bottom: -1px;
-  width: 4px;
-  background: linear-gradient(90deg, #762522, #b83d37, #882422);
+  left: 26px;
+  top: 0;
+  width: 44px;
+  height: 2px;
+  background: var(--red);
 }
 .meta {
   font: 12px/1.3 DMMono, monospace;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #732f28;
-  margin: 0 0 10px;
+  color: #9c978f;
+  margin: 4px 0 12px;
 }
 .recordYear {
   display: block;
-  font-size: clamp(36px, 3.4vw, 56px);
+  font-size: clamp(40px, 3.6vw, 60px);
   font-weight: 700;
   letter-spacing: -0.065em;
-  line-height: 0.98;
+  line-height: 0.95;
+  color: var(--ivory);
 }
 .ficha h3 {
-  font: 400 clamp(28px, 2.6vw, 40px) / 1 Cormorant, serif;
-  margin: 8px 0 16px;
-  outline: none;
+  font: 400 clamp(28px, 2.5vw, 38px) / 1.02 Cormorant, serif;
+  margin: 8px 0 18px;
+  color: #f4ede1;
 }
-.ficha h3:focus-visible { outline: 2px solid #8c2526; outline-offset: 4px; }
 .ficha dl {
   margin: 0;
-  padding-top: 10px;
-  border-top: 1px solid #8d72587a;
+  padding-top: 12px;
+  border-top: 1px solid #34373e;
   display: flex;
   flex-wrap: wrap;
-  gap: 10px 22px;
+  gap: 10px 26px;
 }
-.ficha dt { color: #69533e; font: 12px/1.4 DMMono, monospace; }
-.ficha dd { font-size: 14px; font-weight: 700; margin: 2px 0 0; }
+.ficha dt { color: #8f8a82; font: 12px/1.4 DMMono, monospace; letter-spacing: 0.06em; }
+.ficha dd { font-size: 15px; font-weight: 700; margin: 2px 0 0; color: var(--ivory); }
 .source {
-  margin: 14px 0 0;
-  font: 12px/1.4 DMMono, monospace;
-  color: #69533e;
+  margin: 16px 0 0;
+  font: 11px/1.5 DMMono, monospace;
+  color: #8f8a82;
 }
-.stepper {
-  position: absolute;
-  right: 14px;
-  bottom: 14px;
-  display: flex;
-  gap: 6px;
-}
-.stepper button {
-  width: 40px;
-  height: 40px;
-  border: 1px solid #8d7258;
-  background: #f4ead6;
-  color: var(--ink);
-  font-size: 18px;
-}
-.stepper button:hover { background: #7a2723; border-color: #7a2723; color: #fff3e8; }
-.archive .stepper button:focus-visible { outline: 2px solid #8c2526; outline-offset: 2px; }
 
 .dock {
   position: absolute;
@@ -628,47 +647,83 @@
   justify-content: space-between;
   gap: 20px;
 }
-.index { display: flex; gap: 8px; }
+.index { display: flex; gap: 8px; --prog: 0; }
 .index button {
+  position: relative;
   min-width: 76px;
   min-height: 46px;
   padding: 8px 10px;
   border: 0;
-  border-bottom: 1px solid #6b453c;
+  border-bottom: 1px solid #3a3d44;
   background: transparent;
-  color: #cbbba6;
+  color: #b9b4ab;
   font: 16px DMMono, monospace;
   text-align: left;
+  text-shadow: 0 1px 10px #000;
   transition: color 200ms, border-color 200ms;
 }
-.index button:hover { color: #fff1df; border-color: #e5ae96; }
-.index button[aria-pressed="true"] { color: #fff1df; border-bottom: 2px solid var(--red); }
+.index button:hover { color: #fff; border-color: #8a8f99; }
+.index button[data-done] { color: #d8d2c7; border-bottom-color: #6b6f78; }
+.index button[aria-current="true"] { color: #fff; }
+/* the current record's progress: a red line that fills while it is on stage */
+.index button[aria-current="true"]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  height: 2px;
+  width: calc(var(--prog) * 100%);
+  background: var(--red);
+}
+.index button:focus-visible,
+.control:focus-visible { outline: 2px solid #f0e6d6; outline-offset: 3px; }
 .cues {
-  position: relative;
   display: flex;
   align-items: center;
   justify-content: end;
-  gap: 18px;
+  gap: 16px;
   min-height: 46px;
   text-align: right;
 }
-.scrollHint,
-.orbitHint {
+.status {
   margin: 0;
   font-size: 13px;
-  color: #c4b5a7;
+  color: #a9a49b;
+  text-shadow: 0 1px 10px #000;
 }
-.scrollHint span { margin-left: 6px; }
-.orbitHint { visibility: hidden; }
-.skip {
+.control {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   min-height: 44px;
   padding: 10px 16px;
-  border: 1px solid #8f4841;
-  background: #120e0dcc;
-  color: #f3e6d4;
+  border: 1px solid #4a4e57;
+  background: #0d0e11d0;
+  color: var(--ivory);
   font-size: 13px;
 }
-.skip:hover { background: #62312b; border-color: #cd7d6a; }
+.control:hover { border-color: #c8352f; background: #1b1c21; }
+.controlIcon {
+  width: 10px;
+  height: 12px;
+  border-left: 3px solid currentColor;
+  border-right: 3px solid currentColor;
+}
+.control[data-state="pause"] .controlIcon {
+  width: 0;
+  height: 0;
+  border-left: 10px solid currentColor;
+  border-right: 0;
+  border-top: 6px solid transparent;
+  border-bottom: 6px solid transparent;
+}
+.control[data-state="end"] .controlIcon {
+  width: 11px;
+  height: 11px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  border-top-color: transparent;
+}
 .srOnly {
   position: absolute;
   width: 1px;
@@ -685,14 +740,15 @@
   padding: 5px 8px;
   font: 11px DMMono, monospace;
   letter-spacing: 0.08em;
-  color: #f1d9c9;
+  color: #e9e3d8;
   background: #00000080;
-  border: 1px solid #7a3a33;
+  border: 1px solid #3d4048;
 }
+.stageTag:empty { display: none; }
 
 /* ---------- mobile ---------- */
 @media (max-width: 800px) {
-  .archive { --hdr: 0px; height: 380svh; }
+  .archive { --hdr: 0px; }
 }
 @media (max-width: 760px) {
   .heading { top: 22px; }
@@ -701,36 +757,29 @@
   .ficha {
     left: 5%;
     right: 5%;
+    top: auto;
+    bottom: 118px;
+    translate: 0 var(--settle, 0px);
     width: auto;
-    top: calc(50% + var(--prot-y) + var(--S) / 2 + 26px);
-    translate: none;
-    padding: 12px 14px 11px;
+    padding: 14px 16px 12px;
   }
-  .meta { font-size: 10px; margin-bottom: 4px; }
-  .recordYear { font-size: 26px; }
-  .ficha h3 { font-size: 24px; margin: 2px 0 8px; padding-right: 92px; }
+  .ficha::before { left: 16px; }
+  .meta { font-size: 10px; margin: 2px 0 6px; }
+  .recordYear { font-size: 30px; }
+  .ficha h3 { font-size: 24px; margin: 2px 0 8px; }
   .ficha dl { padding-top: 6px; gap: 4px 18px; }
   .ficha dd { font-size: 13px; }
   .source { margin-top: 6px; font-size: 10px; }
-  .stepper { right: 12px; top: 12px; bottom: auto; }
   .dock { flex-direction: column-reverse; align-items: stretch; gap: 8px; bottom: 14px; }
   .index { justify-content: space-between; }
   .index button { flex: 1; min-width: 0; font-size: 15px; }
   .cues { justify-content: space-between; min-height: 0; }
-  .scrollHint,
-  .orbitHint { font-size: 12px; }
-  .orbitHint { display: none; }
-  .skip { margin-left: auto; min-height: 40px; padding: 8px 12px; font-size: 12px; }
-
-  .echo { inset: -10px; }
+  .status { font-size: 12px; text-align: left; }
+  .control { margin-left: auto; min-height: 40px; padding: 8px 12px; font-size: 12px; }
 }
 
-/* ---------- reduced motion: same composition, no travel ---------- */
-.archive[data-mode="static"] { height: auto; }
-.archive[data-mode="static"] .stage {
-  position: relative;
-  height: max(100svh, 720px);
-}
+/* ---------- reduced motion: the settled composition, the card, instant changes ---------- */
+.archive[data-mode="static"] .ficha { opacity: 1; visibility: visible; }
 @media (prefers-reduced-motion: reduce) {
   .archive *,
   .archive *::before,
