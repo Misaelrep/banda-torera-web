@@ -102,6 +102,41 @@
   pointer-events: none;
 }
 
+/* Legibility (H02.3.1): carbon scrims behind the heading and the dock; they deepen when a light
+   sleeve crosses near the lens (--glare from the scene) and never sit over the record card. */
+.scrimTop,
+.scrimBottom {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  will-change: opacity;
+}
+.scrimTop {
+  left: 0;
+  top: 0;
+  width: min(760px, 70%);
+  height: calc(var(--hdr) + 230px);
+  background: radial-gradient(ellipse 80% 80% at 0% 30%, #0b0807f2 0, #0b0807b0 45%, transparent 75%);
+  opacity: calc(0.35 + var(--glare, 0) * 0.65);
+}
+.scrimBottom {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 150px;
+  background: linear-gradient(0deg, #0b0807f0 0, #0b0807a8 50%, transparent);
+  opacity: calc(0.45 + var(--glare, 0) * 0.55);
+}
+/* TR05: going back more than one chapter is a brief, clean cut */
+.cut {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: #0b0807;
+  opacity: 0;
+  pointer-events: none;
+}
+
 .viewport {
   position: absolute;
   inset: 0;
@@ -291,6 +326,11 @@
   color: #e09a8b;
   margin: 0 0 12px;
 }
+.kicker,
+.intro,
+.scrollHint,
+.orbitHint,
+.index button { text-shadow: 0 1px 10px #000, 0 0 2px #000; }
 .archive .heading h2 {
   font-size: clamp(34px, 3.3vw, 54px);
   line-height: 1;

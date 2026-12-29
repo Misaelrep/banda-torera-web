@@ -41,6 +41,8 @@ export const SCENE_OBJECTS: SceneObject[] = [
   { id: "d6", kind: "disc" },
 ];
 
+const N = SCENE_OBJECTS.length;
+
 export const STAGES = ["s01", "s02", "s03", "s04", "s05", "s06"] as const;
 export type StageId = (typeof STAGES)[number];
 
@@ -85,6 +87,8 @@ const ROW_GAP = 0.46;
 const ROW_FRONT = 1.1;
 const rowZ = (i: number) => ROW_FRONT - i * ROW_GAP;
 const ZP = -5.4; // where the focal record finally stands
+/* the focal record while it is still unknown: back turned, at the end of the corridor */
+const PROT_HIDDEN = { x: 0.15, y: 0.06, z: ZP - 0.4, rx: -4, ry: -212, rz: 0, s: 1, shade: 0.6 };
 /* the two objects the camera brushes past in S03 (foreground occlusion) */
 const PASSERS = [2, 6];
 
@@ -97,17 +101,18 @@ type Params = {
   ring: { theta: number; r: number; y: number; speed: number; rz: number };
   idle: { f: number; ph: number; amp: number };
 };
+/* angle, track radius (outer: 1.5–1.85, clear of the cover track at 1), height */
 const RING: [number, number, number][] = [
-  [50, 1.55, 0.34],
-  [74, 1.25, -0.42],
-  [104, 1.6, 0.4],
-  [148, 1.35, -0.3],
-  [166, 1.75, 0.12],
-  [206, 1.45, -0.36],
-  [238, 1.3, 0.38],
-  [262, 1.7, -0.1],
-  [292, 1.4, 0.42],
-  [316, 1.6, -0.4],
+  [50, 1.71, 0.34],
+  [74, 1.50, -0.42],
+  [104, 1.75, 0.4],
+  [148, 1.57, -0.3],
+  [166, 1.85, 0.12],
+  [206, 1.64, -0.36],
+  [238, 1.54, 0.38],
+  [262, 1.81, -0.1],
+  [292, 1.60, 0.42],
+  [316, 1.75, -0.4],
 ];
 let ringCursor = 0;
 const PARAMS: Params[] = SCENE_OBJECTS.map((o, i) => {
@@ -122,7 +127,7 @@ const PARAMS: Params[] = SCENE_OBJECTS.map((o, i) => {
       // a corridor opens along the row's axis; two objects stay close to it on purpose
       x: passer >= 0 ? side * between(0.74, 0.8) : side * between(0.95, 2.1),
       y: passer >= 0 ? between(-0.05, 0.12) : between(-0.55, 0.7),
-      dz: between(-0.35, 0.35),
+      dz: between(-0.08, 0.08),
       // covers turn their art away from the corridor: the visitor reads paper and spines, not titles
       ry: o.kind === "cover" ? side * between(118, 142) : -side * between(28, 62),
       rx: between(-12, 12),
@@ -195,7 +200,8 @@ function flankPose(i: number, protRow: number, d: Dims): Pose {
 export function orbitPose(theta: number, r: number, y0: number, o: SceneObject, d: Dims, rz = 0): Pose {
   const t = (theta * Math.PI) / 180;
   const cover = o.kind === "cover";
-  const Rx = cover ? (d.mobile ? 1.35 : 1.9) : d.mobile ? 1.15 : 1.5;
+  // one shared ellipse; ambient records ride an outer track (r ≥ 1.5) that never meets the covers' (r = 1)
+  const Rx = d.mobile ? 1.35 : 1.9;
   const Rz = 1.5;
   const Ry = d.mobile ? 0.7 : 0.55;
   const back = (1 - Math.cos(t)) / 2;
@@ -282,6 +288,58 @@ class Spring {
 const spring = (k: number, zeta: number) => new Spring(k, 2 * zeta * Math.sqrt(k));
 const DIMS = ["x", "y", "z", "rx", "ry", "rz", "s"] as const;
 
+/* ---------- contact geometry (H02.3.1) ----------
+   CSS 3D splits intersecting planes, so a sleeve passing through a disc reads as a cut.
+   Each record is a flat polygon (square sleeve, 12-gon disc) in the CSS frame (y down);
+   two polygons intersect when an edge of one pierces the other. */
+type Frame = { c: V3; n: V3; u: V3; v: V3; r: number; disc: boolean; pts: V3[] };
+const DEG = Math.PI / 180;
+function frameOf(x: number, y: number, z: number, rx: number, ry: number, rz: number, s: number, disc: boolean, grow = 1): Frame {
+  const [ax, ay, az] = [rx * DEG, ry * DEG, rz * DEG];
+  // CSS: rotateY(ry) rotateX(rx) rotateZ(rz) applied right to left
+  const rot = (p: V3): V3 => {
+    let [px, py, pz] = p;
+    [px, py] = [px * Math.cos(az) - py * Math.sin(az), px * Math.sin(az) + py * Math.cos(az)];
+    [py, pz] = [py * Math.cos(ax) - pz * Math.sin(ax), py * Math.sin(ax) + pz * Math.cos(ax)];
+    [px, pz] = [px * Math.cos(ay) + pz * Math.sin(ay), -px * Math.sin(ay) + pz * Math.cos(ay)];
+    return [px, py, pz];
+  };
+  const c: V3 = [x, -y, z];
+  const u = rot([1, 0, 0]);
+  const v = rot([0, 1, 0]);
+  const n = rot([0, 0, 1]);
+  const r = 0.5 * s * grow;
+  const local: [number, number][] = disc
+    ? Array.from({ length: 12 }, (_, k) => [Math.cos((k * Math.PI) / 6) * r, Math.sin((k * Math.PI) / 6) * r])
+    : [[-r, -r], [r, -r], [r, r], [-r, r]];
+  const pts = local.map(([a, b]) => [c[0] + u[0] * a + v[0] * b, c[1] + u[1] * a + v[1] * b, c[2] + u[2] * a + v[2] * b] as V3);
+  return { c, n, u, v, r, disc, pts };
+}
+const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+function pierces(A: Frame, B: Frame) {
+  for (let k = 0; k < B.pts.length; k++) {
+    const p = B.pts[k];
+    const q = B.pts[(k + 1) % B.pts.length];
+    const da = dot(A.n, sub(p, A.c));
+    const db = dot(A.n, sub(q, A.c));
+    if (da * db > 0 || da === db) continue;
+    const t = da / (da - db);
+    const hit: V3 = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
+    const rel = sub(hit, A.c);
+    const a = dot(rel, A.u);
+    const b = dot(rel, A.v);
+    if (A.disc ? a * a + b * b <= A.r * A.r : Math.abs(a) <= A.r && Math.abs(b) <= A.r) return true;
+  }
+  return false;
+}
+export function intersects(A: Frame, B: Frame) {
+  const d = sub(A.c, B.c);
+  const reach = (A.r + B.r) * 1.42;
+  if (dot(d, d) > reach * reach) return false;
+  return pierces(A, B) || pierces(B, A);
+}
+
 /* ---------- controller ---------- */
 type Options = {
   section: HTMLElement;
@@ -297,6 +355,8 @@ export function createArchiveScene(opts: Options) {
   const { section, stage, world, ficha } = opts;
   const els = SCENE_OBJECTS.map((o) => world.querySelector<HTMLElement>(`[data-obj="${o.id}"]`)!);
   const beam = stage.querySelector<HTMLElement>("[data-beam]");
+  const cutEl = stage.querySelector<HTMLElement>("[data-cut]");
+  let cutting = false;
   const coverIndex = (album: number) => SCENE_OBJECTS.findIndex((o) => o.album === album);
   const q = (sel: string) => Array.from(stage.querySelectorAll<HTMLElement>(sel));
   const late = q("[data-late]");
@@ -336,6 +396,15 @@ export function createArchiveScene(opts: Options) {
       s: spring(60, 1),
     };
   });
+  /* separation offsets (world units) that keep records from passing through each other */
+  const sep = SCENE_OBJECTS.map(() => [0, 0, 0] as V3);
+  const review = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("revision");
+  let hitFrames = 0;
+  let busySince = 0;
+  let deepFrames = 0;
+  // review-only switch to measure the separation layer against the bare choreography
+  const sepOff = review && new URLSearchParams(window.location.search).get("sep") === "0";
+  const scrimSpring = spring(30, 1);
   const cam = { u: 0, rack: 0, dim: 0, dolly: 0, side: 0 };
   const camSprings = { pos: [spring(42, 1), spring(42, 1), spring(42, 1)], look: [spring(50, 1), spring(50, 1), spring(50, 1)] };
   const focusSpring = spring(26, 1);
@@ -377,7 +446,9 @@ export function createArchiveScene(opts: Options) {
     // light and hierarchy
     m.fromTo(stage, { "--veil": 0.52 }, { "--veil": 0.24, duration: 3.6, ease: "sine.out" }, 0.4);
     m.fromTo(stage, { "--veil": 0.24 }, { "--veil": 0.42, duration: 1.6, ease: "sine.inOut", ...ir }, T.s04);
-    m.fromTo(stage, { "--spot": 0 }, { "--spot": 1, duration: 1.3, ease: "power1.inOut", ...ir }, T.s04 + 0.2);
+    // tweens that are a property's only owner render their from-state at build: GSAP otherwise reverts
+    // to the pre-tween inline style when the playhead rewinds past their start (H02.3.1: lingering record card)
+    m.fromTo(stage, { "--spot": 0 }, { "--spot": 1, duration: 1.3, ease: "power1.inOut" }, T.s04 + 0.2);
     m.fromTo(cam, { dim: 0 }, { dim: 1, duration: 1.3, ease: "power1.inOut" }, T.s04 + 0.2);
     if (beam) {
       m.fromTo(beam, { xPercent: -70, opacity: 0 }, { xPercent: -12, opacity: 0.6, duration: 0.9, ease: "power2.out" }, T.s04 + 0.05);
@@ -391,7 +462,7 @@ export function createArchiveScene(opts: Options) {
       const L = latentPose(i);
       const isP = i === protRow;
       const F: Pose = isP
-        ? pose({ x: 0.15, y: 0.06, z: ZP - 0.4, rx: -4, ry: 32, rz: 0, s: 1, shade: 0.62 })
+        ? PROT_HIDDEN
         : flankPose(i, protRow, d);
       const start = 0.3 + i * 0.17 + pr.jitter + (heavy(o) ? 0.12 : 0);
       const dir = Math.sign(F.x - L.x) || 1;
@@ -423,7 +494,7 @@ export function createArchiveScene(opts: Options) {
       const o = SCENE_OBJECTS[i];
       const F = finalPose(i, p, ringOffset, d);
       const A = flankPose(i, protRow, d);
-      const at = T.s03 + 0.2 + rank * 0.1;
+      const at = T.s03 + 0.15 + rank * 0.13;
       const dur = heavy(o) ? 2.0 : 1.4;
       if (A.z > camZ - 0.6) {
         const side = Math.sign(A.x) || 1;
@@ -434,14 +505,17 @@ export function createArchiveScene(opts: Options) {
         m.fromTo(targets[i], { ...A }, { ...F, duration: dur, ease: "power2.inOut", ...ir }, at);
       }
     });
-    const Pturn = pose({ x: 0.15, y: 0.06, z: ZP - 0.4, rx: -4, ry: 32, s: 1, shade: 0.62 });
-    const Pwait = { ...Pf, ry: 16, rx: -1.5, shade: 0.52 };
-    const Pant = { ...Pf, ry: 19.5, rx: -2, shade: 0.55 };
+    // S03: the record shows its paper back at the end of the corridor; S04: it turns to a steep
+    // three-quarter, in shadow — its presence and red can be sensed, its identity is kept for S05
+    const Pturn = PROT_HIDDEN;
+    // it keeps turning the same way (art always away from the lens) and completes the turn in S05
+    const Pwait = { ...Pf, ry: -296, rx: -1.5, shade: 0.74 };
+    const Pant = { ...Pf, ry: -289, rx: -2, shade: 0.78 };
     m.fromTo(targets[protRow], { ...Pturn }, { ...Pwait, duration: 2.4, ease: "power2.inOut", ...ir }, T.s03 + 0.2);
     m.fromTo(targets[protRow], { ...Pwait }, { ...Pant, duration: 0.6, ease: "sine.inOut", ...ir }, T.s03 + 2.6);
     // S05: recognition — the record turns to face the visitor as the light reaches it
-    m.fromTo(targets[protRow], { ...Pant }, { ...Pf, shade: 0.5, duration: 1.3, ease: "power3.out", ...ir }, T.s04);
-    m.fromTo(targets[protRow], { shade: 0.5 }, { shade: 0, duration: 1.1, ease: "power1.inOut", ...ir }, T.s04 + 0.3);
+    m.fromTo(targets[protRow], { ...Pant }, { ...Pf, ry: Pf.ry - 360, shade: 0.62, duration: 1.4, ease: "power3.out", ...ir }, T.s04);
+    m.fromTo(targets[protRow], { shade: 0.62 }, { shade: 0, duration: 1.1, ease: "power1.inOut", ...ir }, T.s04 + 0.35);
     const protEl = els[protRow];
     m.fromTo(protEl, { "--glass": 0 }, { "--glass": 1, duration: 0.5, ease: "power1.out" }, T.s04 + 1.4);
     m.fromTo(echoOf(p), { opacity: 0, scale: 1 }, { opacity: 0.8, duration: 0.15 }, T.s04 + 1.9);
@@ -453,7 +527,7 @@ export function createArchiveScene(opts: Options) {
     // interface rhythm
     m.fromTo(early, { autoAlpha: 1 }, { autoAlpha: 0, duration: 0.5 }, 0.1);
     m.fromTo(intro, { autoAlpha: 1 }, { autoAlpha: 0, duration: 0.6 }, T.s02 + 0.6);
-    m.fromTo(ficha, fichaHidden(), { ...fichaShown, duration: 0.6, ease: "power2.out", ...ir }, T.s05 - 0.6);
+    m.fromTo(ficha, fichaHidden(), { ...fichaShown, duration: 0.6, ease: "power2.out" }, T.s05 - 0.6);
     m.fromTo(late, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.4 }, T.s05);
     m.set({}, {}, T.end);
     master = m;
@@ -566,6 +640,17 @@ export function createArchiveScene(opts: Options) {
         ty += amp * Math.sin(tSec * pr.idle.f * Math.PI * 2 + pr.idle.ph);
         try_ += amp * 60 * Math.sin(tSec * pr.idle.f * 1.7 + pr.idle.ph * 1.3);
       }
+      const lock = isP && time >= T.s04;
+      if (!lock) {
+        tx += sep[i][0];
+        ty += sep[i][1];
+        tz += sep[i][2];
+      }
+      // rotateY(θ) ≡ rotateY(θ ± 360): a target that jumps a full turn must not spin the record
+      for (const k of ["rx", "ry", "rz"] as const) {
+        const tgt = k === "ry" ? try_ : t[k];
+        if (Math.abs(tgt - sp2[k].x) > 180) sp2[k].x += 360 * Math.round((tgt - sp2[k].x) / 360);
+      }
       const x = sp2.x.step(tx, dt);
       const y = sp2.y.step(ty, dt);
       const z = sp2.z.step(tz, dt);
@@ -573,12 +658,16 @@ export function createArchiveScene(opts: Options) {
       const ry = sp2.ry.step(try_, dt);
       const rz = sp2.rz.step(t.rz, dt);
       const s = sp2.s.step(t.s, dt);
-      if (o.kind === "cover") restless = Math.max(restless, Math.abs(t.z - z), Math.abs(t.x - x));
+      if (o.kind === "cover") restless = Math.max(restless, Math.abs(tz - z), Math.abs(tx - x), Math.abs(sp2.x.v) + Math.abs(sp2.z.v));
+      shown[i] = { x, y, z, rx, ry, rz, s };
+      // where the record will be in ~0.15 s: the separation layer reacts before contact, not after
+      const la = 0.26;
+      ahead[i] = { x: x + sp2.x.v * la, y: y + sp2.y.v * la, z: z + sp2.z.v * la, rx: rx + sp2.rx.v * la, ry: ry + sp2.ry.v * la, rz: rz + sp2.rz.v * la, s };
       const el = els[i];
       put(el, "transform", `translate3d(${(x * S).toFixed(1)}px,${(-y * S).toFixed(1)}px,${(z * S).toFixed(1)}px) rotateY(${ry.toFixed(2)}deg) rotateX(${rx.toFixed(2)}deg) rotateZ(${rz.toFixed(2)}deg) scale(${s.toFixed(3)})`);
       const depth = depthOf(x, y, z);
       const fog = clamp((depth - 3.4) * 0.08, 0, 0.32);
-      const shade = isP ? t.shade + fog * (1 - smooth(T.s04, T.s05, time)) : clamp(t.shade + fog + cam.dim * 0.16, 0, 0.86);
+      const shade = isP ? t.shade + fog * (1 - smooth(T.s04, T.s05, time)) : clamp(t.shade + fog + cam.dim * 0.22, 0, 0.88);
       put(el, "--shade", shade.toFixed(2));
       const blur = isP && time >= T.s05 - 0.4 ? 0 : Math.min(6, Math.abs(depth - focus) * blurK);
       // whole-pixel steps: software rasterisers re-blur only when the step changes
@@ -589,11 +678,89 @@ export function createArchiveScene(opts: Options) {
       put(el, "--near", near >= 1 ? "" : near.toFixed(2));
       put(el, "visibility", near <= 0 ? "hidden" : "");
     });
+    separate(dt, protRow);
+    // legibility: a light sleeve near the lens raises the scrims behind the texts
+    let glare = 0;
+    SCENE_OBJECTS.forEach((o, i) => {
+      if (o.kind === "disc") return;
+      const p = shown[i];
+      const depth = depthOf(p.x, p.y, p.z);
+      if (depth > 0.1) glare = Math.max(glare, clamp((2.1 - depth) / 1.4, 0, 1));
+    });
+    const scrim = scrimSpring.step(time >= T.s05 ? 0 : glare, dt);
+    put(stage, "--glare", scrim.toFixed(2));
     if (restless > 0.002) section.dataset.settling = "";
     else delete section.dataset.settling;
   }
 
+  /* residual layer, part two: overlapping records yield to each other by mass. Push when two
+     slightly enlarged polygons touch, relax only when a wider margin is clear (no chatter). */
+  const shown = SCENE_OBJECTS.map(() => ({ x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, s: 1 }));
+  const ahead = SCENE_OBJECTS.map(() => ({ x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, s: 1 }));
+  function separate(dt: number, protRow: number) {
+    const fr = (src: typeof shown, g: number) =>
+      src.map((p, i) => frameOf(p.x, p.y, p.z, p.rx, p.ry, p.rz, p.s, SCENE_OBJECTS[i].kind === "disc", g));
+    const near = fr(ahead, 1.16);
+    const wide = fr(ahead, 1.3);
+    const exact = review ? fr(shown, 1) : null;
+    const deep = review ? fr(shown, 0.88) : null;
+    const touched = new Set<number>();
+    let hit = false;
+    let deepHit = false;
+    for (let a = 0; a < N; a++) {
+      for (let b = a + 1; b < N; b++) {
+        if (deep && intersects(deep[a], deep[b])) deepHit = true;
+        if (exact && intersects(exact[a], exact[b])) {
+          hit = true;
+          const log = ((window as unknown as { __hits?: string[] }).__hits ??= []);
+          if (log.length < 400) log.push(`${time.toFixed(2)} ${SCENE_OBJECTS[a].id}-${SCENE_OBJECTS[b].id}${busy ? " busy" + Math.round(performance.now() - busySince) : ""}`);
+        }
+        if (intersects(wide[a], wide[b])) {
+          touched.add(a);
+          touched.add(b);
+        }
+        if (sepOff || !intersects(near[a], near[b])) continue;
+        // direction in world units (y up) from a to b; fall back to a's normal when centred
+        const ca = near[a].c;
+        const cb = near[b].c;
+        let d: V3 = [cb[0] - ca[0], -(cb[1] - ca[1]), cb[2] - ca[2]];
+        let len = Math.hypot(d[0], d[1], d[2]);
+        if (len < 1e-3) {
+          d = [near[a].n[0], -near[a].n[1], near[a].n[2]];
+          len = 1;
+        }
+        const lockA = a === protRow && time >= T.s04;
+        const lockB = b === protRow && time >= T.s04;
+        const ma = heavy(SCENE_OBJECTS[a]) ? 2 : 1;
+        const mb = heavy(SCENE_OBJECTS[b]) ? 2 : 1;
+        const wa = lockA ? 0 : lockB ? 1 : mb / (ma + mb);
+        const wb = lockB ? 0 : lockA ? 1 : ma / (ma + mb);
+        const k = 6 * dt;
+        for (let j = 0; j < 3; j++) {
+          sep[a][j] -= (d[j] / len) * k * wa;
+          sep[b][j] += (d[j] / len) * k * wb;
+        }
+      }
+    }
+    const relax = Math.exp(-dt * 2.6);
+    sep.forEach((v, i) => {
+      const m = Math.hypot(v[0], v[1], v[2]);
+      if (m > 1.2) for (let j = 0; j < 3; j++) v[j] *= 1.2 / m;
+      if (touched.has(i)) return;
+      v[0] *= relax;
+      v[1] *= relax;
+      v[2] *= relax;
+    });
+    if (hit) hitFrames++;
+    if (deepHit) deepFrames++;
+    if (review) {
+      section.dataset.hits = String(hitFrames);
+      section.dataset.deep = String(deepFrames);
+    }
+  }
+
   function snapAll() {
+    sep.forEach((v) => v.fill(0));
     SCENE_OBJECTS.forEach((_, i) => DIMS.forEach((k) => springs[i][k].snap(targets[i][k])));
     const ct = camTarget(performance.now());
     camSprings.pos.forEach((s, a) => s.snap(ct.pos[a]));
@@ -630,11 +797,16 @@ export function createArchiveScene(opts: Options) {
         } else {
           const cur = segmentOf(time);
           const ahead = r.beat - cur;
-          // a decision plays out at its own pace; catching up or rewinding is quicker
-          const rate = goal > time ? Math.min(4, 1 + 0.85 * Math.max(0, ahead - 1)) : Math.min(8, 3 + 1.5 * Math.max(0, -ahead - 1));
-          const step = dt * rate;
-          time = goal > time ? Math.min(goal, time + step) : Math.max(goal, time - step);
-          master.time(time);
+          if (goal < time && (-ahead >= 2 || time - goal > 3.2)) {
+            // going back more than a chapter is a clean cut (TR05), never a long rewind
+            if (!cutting) cutTo();
+          } else if (!cutting) {
+            // a decision plays out at its own pace; catching up is quicker, one chapter back is brisk
+            const rate = goal > time ? Math.min(4, 1 + 0.85 * Math.max(0, ahead - 1)) : 6;
+            const step = dt * rate;
+            time = goal > time ? Math.min(goal, time + step) : Math.max(goal, time - step);
+            master.time(time);
+          }
         }
       }
     }
@@ -650,6 +822,25 @@ export function createArchiveScene(opts: Options) {
       }
       render(now, dt);
     }
+  }
+  function cutTo() {
+    cutting = true;
+    const land = () => {
+      time = BEAT_END[requested().beat];
+      master?.time(time);
+      snapAll();
+      render(performance.now(), 1 / 60);
+      report(stageAt(time));
+    };
+    if (!cutEl) {
+      land();
+      cutting = false;
+      return;
+    }
+    gsap.timeline({ onComplete: () => void (cutting = false) })
+      .to(cutEl, { opacity: 1, duration: 0.16, ease: "power1.in" })
+      .call(land)
+      .to(cutEl, { opacity: 0, duration: 0.34, ease: "power1.out" });
   }
   function killScroll() {
     st?.kill(false);
@@ -720,6 +911,7 @@ export function createArchiveScene(opts: Options) {
       return;
     }
     busy = true;
+    busySince = performance.now();
     section.dataset.busy = "true";
     pending = null;
     const from = protagonist;
@@ -757,7 +949,12 @@ export function createArchiveScene(opts: Options) {
           theta: target,
           duration: 0.9 + k * 0.05,
           ease: k === 1 ? "power3.inOut" : "power2.inOut",
-          onUpdate: () => Object.assign(targets[i], orbitPose(proxy.theta, 1, 0, o, dims)),
+          onUpdate: () => {
+            // each travelling cover takes its own height lane, so two sleeves never cross in one plane
+            const k2 = Math.abs(proxy.theta - fromTheta) / Math.max(1e-3, Math.abs(target - fromTheta));
+            const lane = [0.78, 0, -0.78, 0.78][k] * Math.sin(Math.PI * clamp(k2, 0, 1));
+            Object.assign(targets[i], orbitPose(proxy.theta, 1, lane, o, dims));
+          },
         },
         0.03 + k * 0.08,
       );
@@ -774,7 +971,13 @@ export function createArchiveScene(opts: Options) {
           SCENE_OBJECTS.forEach((o, i) => {
             if (o.kind === "cover") return;
             const p = PARAMS[i];
-            Object.assign(targets[i], orbitPose(p.ring.theta + ring.off * p.ring.speed, p.ring.r, p.ring.y, o, dims, p.ring.rz));
+            // the ring widens while the covers travel through it, then closes again
+            const k = Math.abs(ring.off - ringOffset) / Math.max(1e-3, Math.abs(delta));
+            const env = Math.sin(Math.PI * clamp(k, 0, 1));
+            const P2 = orbitPose(p.ring.theta + ring.off * p.ring.speed, p.ring.r + env * 0.4, p.ring.y * (1 + env * 0.4), o, dims, p.ring.rz);
+            // …and steps back in depth, out of the covers' path, before closing again
+            P2.z -= env * 1.3;
+            Object.assign(targets[i], P2);
           });
         },
         onComplete: () => {

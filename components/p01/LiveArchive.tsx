@@ -198,6 +198,9 @@ export default function LiveArchive() {
         </div>
         <div className={styles.beam} data-beam="" aria-hidden="true" />
         <div className={styles.veil} aria-hidden="true" />
+        <div className={styles.scrimTop} aria-hidden="true" />
+        <div className={styles.scrimBottom} aria-hidden="true" />
+        <div className={styles.cut} data-cut="" aria-hidden="true" />
 
         <div className={styles.heading}>
           <p className={styles.kicker}>El archivo vivo</p>
