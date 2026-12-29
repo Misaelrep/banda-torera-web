@@ -31,25 +31,14 @@
     radial-gradient(ellipse 70% 55% at 50% 48%, #2a211c 0, #171210 58%, #0c0a09 100%);
 }
 
-/* MAT08: fine acoustic weave; absorbs light, never sits under text at full strength. */
+/* MAT08 · membrana acústica: carbon, matte, a micro-weave that breaks up through a faint noise
+   (never a visible tile), absorbing light; it drifts with the camera as a far surface would. */
 .membrane {
   position: absolute;
-  inset: 0;
-  background-image: radial-gradient(circle, #c3ae8d70 0.55px, #080705a0 1px, transparent 1.5px);
-  background-size: 4px 4px;
-  opacity: 0.2;
-  mask-image: radial-gradient(ellipse 75% 70% at 55% 50%, #000 20%, transparent 85%);
-  pointer-events: none;
-}
-.floor {
-  position: absolute;
-  inset: 58% -20% -30%;
-  transform: perspective(420px) rotateX(52deg);
-  transform-origin: center top;
-  background:
-    radial-gradient(ellipse at 45% 0%, #6e4f3238, transparent 60%),
-    repeating-linear-gradient(90deg, transparent 0 79px, #d7bb980e 80px 81px),
-    linear-gradient(#1d1612, #0a0807 70%);
+  left: -4%;
+  top: -4%;
+  width: 108%;
+  height: 108%;
   opacity: 0.85;
   pointer-events: none;
 }
@@ -134,6 +123,7 @@
   z-index: 2;
   background: #0b0807;
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
 }
 
@@ -166,15 +156,21 @@
   color: inherit;
   transform-style: preserve-3d;
   will-change: transform;
+  --t: calc(var(--S) * 0.016);
   --shade: 0.5;
   --glass: 0;
+  --spec: 0;
+  --ha: 0deg;
+  --hx: 0%;
+  --hy: 0%;
+  --fib: 0.4;
 }
 /* rack focus and near-lens fade live on the leaves: a filter or opacity on .obj
-   would flatten the sleeve (front, back, spine) into one plane */
+   would flatten the sleeve (front, back, edges) into one plane */
 .front,
 .back,
 .paper,
-.spine,
+.edge,
 .vinyl,
 .vinylBack {
   filter: var(--f, none);
@@ -183,13 +179,24 @@
 .shade {
   position: absolute;
   inset: 0;
-  background: #0b0807;
+  /* a warm umber, not grey: paper in shadow keeps its colour */
+  background: #140b06;
   opacity: var(--shade);
   will-change: opacity;
   pointer-events: none;
 }
+/* specular layers are moved and faded by the light model (compositor-only properties) */
+.sheen {
+  position: absolute;
+  display: none;
+  pointer-events: none;
+  opacity: var(--spec);
+  will-change: transform, opacity;
+}
 
-/* Historic sleeves: the original cover, intact, on a paper sleeve (MAT05). */
+/* ---------- MAT05 · papel de archivo ----------
+   Warm ivory, fine fibre, matte: it answers the key light only with diffuse brightness (--shade)
+   and shows its fibre when the light grazes (--fib). Thickness: four edge faces. */
 .cover {
   pointer-events: auto;
   cursor: pointer;
@@ -201,10 +208,11 @@
   position: absolute;
   inset: 0;
   backface-visibility: hidden;
+  overflow: hidden;
 }
 .front {
   background: #e3d3b5;
-  box-shadow: 0 calc(var(--S) * 0.06) calc(var(--S) * 0.12) #000c;
+  transform: translateZ(calc(var(--t) / 2));
 }
 .art {
   display: block;
@@ -216,19 +224,26 @@
 .back,
 .paper {
   background:
-    repeating-linear-gradient(100deg, #5e482414 0 1px, transparent 1px 3px),
-    linear-gradient(138deg, #efe2c7, #c9b693 58%, #9a845f);
-  box-shadow: inset 0 0 0 1px #f4e7cc66;
+    radial-gradient(120% 90% at 18% 10%, #f6ecd6 0, #e9dcc0 45%, #d6c5a2 100%);
 }
-.back { transform: rotateY(180deg) translateZ(1px); }
-/* archive inner sleeve: paper with the centre window */
+.paper { transform: translateZ(calc(var(--t) / 2)); }
+.back { transform: rotateY(180deg) translateZ(calc(var(--t) / 2)); }
+.fiber {
+  position: absolute;
+  inset: 0;
+  background-size: calc(var(--S) * 0.6) calc(var(--S) * 0.6);
+  opacity: var(--fib);
+  pointer-events: none;
+}
+/* inner sleeve: a die-cut window with a real paper edge and its contact shadow on the disc */
 .paper::before {
   content: "";
   position: absolute;
   inset: 34%;
   border-radius: 50%;
-  background: radial-gradient(circle, #a3201f 0 34%, #120d0b 36% 100%);
-  box-shadow: inset 0 2px 6px #000c, 0 0 0 1px #8c78587a;
+  background: radial-gradient(circle, #7d1a17 0 31%, #120d0b 33% 100%);
+  box-shadow: inset 0 3px 7px #000d, inset 0 -1px 0 #ffffff1c, 0 0 0 1px #9b85609c, 0 1px 0 1px #fff4dc55;
+  z-index: 1;
 }
 .paper::after {
   content: "";
@@ -237,22 +252,49 @@
   right: 8%;
   top: 9%;
   height: 1px;
-  background: #8b734f66;
-  box-shadow: 0 6px 0 #8b734f40, 0 12px 0 #8b734f2a;
+  background: #8b734f55;
+  box-shadow: 0 6px 0 #8b734f38, 0 12px 0 #8b734f24;
 }
-/* L02: the sleeve's edge catches the grazing light */
-.spine {
+/* edges: the paper's thickness, lit from above-left (same key light as everything else).
+   Only the edges turned to the lens are drawn (data-ex / data-ey from the scene). */
+.edge {
   position: absolute;
+  backface-visibility: visible;
+  display: none;
+}
+.obj[data-ex="l"] > .eL,
+.obj[data-ex="r"] > .eR,
+.obj[data-ey="t"] > .eT,
+.obj[data-ey="b"] > .eB { display: block; }
+.eL,
+.eR {
   top: 0;
-  right: 0;
-  width: 5px;
+  width: var(--t);
   height: 100%;
-  transform-origin: right center;
-  transform: rotateY(90deg);
-  background: linear-gradient(#f6ead2, #b9a37c 55%, #6f5c40);
+  margin-left: calc(var(--t) / -2);
+}
+.eL { left: 0; transform: rotateY(90deg); background: linear-gradient(#fbf3e2, #d9c8a6 70%, #b7a27c); }
+.eR { left: 100%; transform: rotateY(90deg); background: linear-gradient(#cdbb97, #a8926b 70%, #7d6a4c); }
+.eT,
+.eB {
+  left: 0;
+  width: 100%;
+  height: var(--t);
+  margin-top: calc(var(--t) / -2);
+}
+.eT { top: 0; transform: rotateX(90deg); background: linear-gradient(90deg, #fff8ea, #eadcbd); }
+.eB { top: 100%; transform: rotateX(90deg); background: linear-gradient(90deg, #8f7b58, #6a5a40); }
+.obj[data-lit] .sheen { display: block; }
+/* original covers are printed paper: a soft, broad satin response only — never on the found record */
+.satin {
+  inset: 0;
+  background: radial-gradient(closest-side, #fff8ec2e, #fff8ec10 45%, transparent);
+  transform: translate(var(--hx), var(--hy));
 }
 
-/* Vinyl: grooves, enamel-red label (MAT06), a rim seen as the disc turns. */
+/* ---------- vinyl (ambient records, not historical editions) ----------
+   Black, grooved, three layers deep for a visible rim; the groove reflection is anisotropic:
+   a bow-tie that turns with the half-vector between key light and lens (--ha). */
 .disc { pointer-events: none; }
 .vinyl,
 .vinylBack {
@@ -260,44 +302,105 @@
   inset: 0;
   border-radius: 50%;
   overflow: hidden;
+}
+.vinyl {
+  transform: translateZ(calc(var(--t) * 0.35));
   background:
-    radial-gradient(circle, #0c0b0a 0 2.2%, var(--enamel) 2.6% 15.5%, #5b1110 16% 16.6%, transparent 17.2%),
-    repeating-radial-gradient(circle, #121110 0 1.3px, #1d1a19 1.7px 2.8px),
-    #0d0c0b;
-  box-shadow: inset 0 0 0 1px #34302d, inset 0 0 0 calc(var(--S) * 0.035) #0a0909;
-}
-.vinyl::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: conic-gradient(from 28deg, transparent 0 12%, #ffffff1c 17%, transparent 24% 58%, #ffffff14 64%, transparent 71%);
-}
-.vinylBack {
-  transform: translateZ(-3px);
-  filter: brightness(0.55) var(--f, );
+    radial-gradient(circle, #0c0b0a 0 2%, #8e1d1b 2.4% 14.6%, #5e1210 15% 15.4%, #151312 15.8% 17%, transparent 17.4%),
+    radial-gradient(circle, transparent 0 31%, #2a26244a 31.3% 31.8%, transparent 32.2% 46%, #2a26244a 46.3% 46.8%, transparent 47.2% 60%, #2a26244a 60.3% 60.8%, transparent 61.2% 78%, #2a262455 78.3% 78.8%, transparent 79.2%),
+    repeating-radial-gradient(circle, #101010 0 0.9px, #1a1918 1.1px 1.7px, #121212 1.9px 2.5px),
+    #0d0c0c;
+  box-shadow: inset 0 0 0 1px #3a3633, inset 0 0 0 calc(var(--S) * 0.03) #0a0909;
 }
 
-/* MAT07: optical glass only frames the revealed sleeve; it never tints or covers the art. */
+.vinylBack {
+  transform: translateZ(calc(var(--t) * -0.35));
+  background:
+    radial-gradient(circle, #0c0b0a 0 2%, #5d1412 2.4% 14.6%, transparent 15%),
+    repeating-radial-gradient(circle, #0e0e0e 0 1.1px, #151413 1.4px 2.4px),
+    #0a0a0a;
+}
+/* the matte paper label is painted on top of the glint, so the glint stays on the grooves */
+.groove {
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #0c0b0a 0 2%, #8e1d1b 2.4% 14.6%, #5e1210 15% 15.4%, #151312 15.8% 17%, transparent 17.4%),
+    conic-gradient(
+    from 0deg,
+    transparent 0 14deg,
+    #f2ece41f 24deg,
+    #fffaf242 30deg,
+    #f2ece41f 36deg,
+    transparent 46deg 194deg,
+    #f2ece41a 204deg,
+    #fffaf236 210deg,
+    #f2ece41a 216deg,
+    transparent 226deg
+  );
+  transform-origin: 50% 50%;
+  transform: rotate(var(--ha));
+}
+
+
+/* ---------- MAT07 · cristal óptico ----------
+   A pane standing off the sleeve (parallax separates them), with polished edges that show its
+   thickness off-axis and one controlled reflection that slides with the viewing angle. No
+   refraction: it would distort the original art. */
 .glass {
   position: absolute;
-  inset: -12px;
-  opacity: var(--glass);
-  will-change: opacity;
-  border: 1px solid #dfe5e6cc;
-  border-top-color: #fbf8f0;
-  border-right-color: #a2b1b4aa;
-  box-shadow: inset 0 0 0 4px #d4e1df14, 0 0 0 1px #c5c9ca22, 0 0 26px #d9c4a033;
-  -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  padding: 11px;
-  background:
-    linear-gradient(115deg, #f4ffff99, #e2f5ff10 30%, transparent 48%) top / 100% 11px no-repeat,
-    linear-gradient(180deg, #ecf8f899, #aeced522 40%, transparent) left / 11px 100% no-repeat,
-    linear-gradient(0deg, #00000055, transparent) bottom / 100% 11px no-repeat;
+  display: none;
+  /* the pane stands on the enamel ledge: no overhang below the sleeve */
+  inset: -5.5% -5.5% -1.5%;
+  transform: translateZ(calc(var(--S) * 0.075));
+  transform-style: preserve-3d;
   pointer-events: none;
+  --gt: calc(var(--S) * 0.034);
 }
-/* F02: residual enamel trace after the reveal, once. */
+.obj[data-glazed] > .glass { display: block; }
+.glassFace,
+.gEdge {
+  position: absolute;
+  opacity: calc(var(--glass) * var(--near, 1));
+  filter: var(--f, none);
+  backface-visibility: visible;
+}
+.glassFace {
+  inset: 0;
+  overflow: hidden;
+  box-shadow:
+    inset 1px 1px 0 #fbfffdcc,
+    inset -1px -1px 0 #7d8f8b99,
+    inset 0 0 0 3px #dfeeea14,
+    inset 0 0 calc(var(--S) * 0.05) #a9c4bf24;
+}
+.glassFace::before {
+  content: "";
+  position: absolute;
+  inset: -40% -80%;
+  background: linear-gradient(112deg, transparent 40%, #ffffff0c 45%, #ffffff26 47%, #ffffff0c 49%, transparent 54%);
+  transform: translateX(var(--gx, 0%));
+  will-change: transform;
+}
+.gT,
+.gB {
+  left: 0;
+  width: 100%;
+  height: var(--gt);
+  margin-top: calc(var(--gt) / -2);
+}
+.gT { top: 0; transform: rotateX(90deg); background: linear-gradient(90deg, #cfe0dc, #f8fffd 40%, #9fb5b0); }
+.gB { top: 100%; transform: rotateX(90deg); background: linear-gradient(90deg, #6f827e, #9db2ad 55%, #55625f); }
+.gL,
+.gR {
+  top: 0;
+  height: 100%;
+  width: var(--gt);
+  margin-left: calc(var(--gt) / -2);
+}
+.gL { left: 0; transform: rotateY(90deg); background: linear-gradient(#f3fbf9, #b9ccc8 60%, #7d918c); }
+.gR { left: 100%; transform: rotateY(90deg); background: linear-gradient(#a7bbb6, #6c7f7b 60%, #4d5a57); }
+/* F02: residual trace after the reveal, once. */
 .echo {
   position: absolute;
   inset: -14px;
@@ -308,6 +411,97 @@
 }
 .cover:focus-visible { outline: none; }
 .cover:focus-visible .front { outline: 2px solid #f2c7a5; outline-offset: 16px; }
+
+/* ---------- the room (MAT08 + light) ----------
+   Planes are small elements scaled up by the scene: their content is smooth light, so the
+   scale costs no detail. No grid, no horizon: the floor dissolves into penumbra and the MAT08 membrane is the far wall. */
+.floorPlane,
+.pool,
+.castShadow,
+.ledge {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  pointer-events: none;
+}
+
+.floorPlane {
+  width: 1000px;
+  height: 1400px;
+  margin: -700px 0 0 -500px;
+  /* fades to nothing at its own edges (a gradient, not a mask: masks cost a render pass) */
+  background:
+    /* the key light reaching the floor around the collection: where the cast shadows fall */
+    radial-gradient(30% 20% at 46% 50%, #4d392b52, transparent 85%),
+    radial-gradient(22% 16% at 50% 70%, #3a2b2138, transparent 80%),
+    radial-gradient(50% 50% at 50% 60%, #120e0cf2 0, #110d0bc8 40%, #0f0c0a55 75%, transparent 100%);
+  will-change: transform;
+}
+/* L05 on the floor: the pool of museum light under the place where the record stands */
+.pool {
+  width: 600px;
+  height: 600px;
+  margin: -300px 0 0 -300px;
+  background: radial-gradient(closest-side, #f3cf9c2e, #c08a5414 55%, transparent);
+  opacity: var(--spot, 0);
+  will-change: transform, opacity;
+}
+/* cast shadows on the floor, projected from the same key light */
+.castShadow {
+  width: 200px;
+  height: 200px;
+  margin: -100px 0 0 -100px;
+  background: radial-gradient(closest-side, #000000d0, #00000070 45%, transparent);
+  will-change: transform, opacity;
+}
+
+/* ---------- MAT06 · esmalte rojo ----------
+   One museographic piece: the ledge the found record rests on. Deep opaque red over metal,
+   a crisp highlight that slides with the viewpoint, a top face that takes the key light. */
+.ledge {
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+.ledgeTop,
+.ledgeFront {
+  position: absolute;
+  /* it appears with the museum light, never before (opacity on the leaves keeps the 3D) */
+  opacity: var(--spot, 0);
+  left: calc(var(--S) * -0.6);
+  width: calc(var(--S) * 1.2);
+  overflow: hidden;
+}
+.ledgeFront {
+  top: 0;
+  height: calc(var(--S) * 0.05);
+  border-radius: 0 0 calc(var(--S) * 0.012) calc(var(--S) * 0.012);
+  background:
+    linear-gradient(#ff8a7a 0, #d0332b 9%, #9f1d19 34%, #7c1412 70%, #4a0a09 100%);
+  box-shadow: 0 calc(var(--S) * 0.03) calc(var(--S) * 0.05) #000c;
+}
+.ledgeGlint {
+  position: absolute;
+  top: 10%;
+  left: 0;
+  width: 18%;
+  height: 22%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #fff4ef, #ffd2c600 100%);
+  opacity: var(--lspec, 0.6);
+  transform: translateX(var(--lx, 240%));
+  will-change: transform, opacity;
+}
+.ledgeTop {
+  top: calc(var(--S) * -0.17);
+  height: calc(var(--S) * 0.17);
+  transform-origin: bottom;
+  transform: rotateX(90deg);
+  background:
+    linear-gradient(90deg, transparent 4%, #00000070 9% 91%, transparent 96%) center 40% / 100% 46% no-repeat,
+    linear-gradient(#b52922, #d84a3c 50%, #c13a30);
+}
 
 /* ---------- interface ---------- */
 .heading {
@@ -527,7 +721,7 @@
   .orbitHint { font-size: 12px; }
   .orbitHint { display: none; }
   .skip { margin-left: auto; min-height: 40px; padding: 8px 12px; font-size: 12px; }
-  .glass { inset: -8px; padding: 7px; }
+
   .echo { inset: -10px; }
 }
 

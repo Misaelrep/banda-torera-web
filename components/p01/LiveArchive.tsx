@@ -16,6 +16,18 @@ const stageNames: Record<StageId, string> = {
   s06: "Continuidad",
 };
 
+/* Paper thickness: four thin faces between front and back (MAT05). */
+function Edges() {
+  return (
+    <>
+      <span className={`${styles.edge} ${styles.eT}`} />
+      <span className={`${styles.edge} ${styles.eB}`} />
+      <span className={`${styles.edge} ${styles.eL}`} />
+      <span className={`${styles.edge} ${styles.eR}`} />
+    </>
+  );
+}
+
 /* H02.3 · El archivo vivo — el scroll decide, la escena completa cada decisión. */
 export default function LiveArchive() {
   const [selected, setSelected] = useState(0);
@@ -133,12 +145,23 @@ export default function LiveArchive() {
       onKeyDown={onKeyDown}
     >
       <div className={styles.stage} ref={stageRef}>
-        <div className={styles.membrane} aria-hidden="true" />
-        <div className={styles.floor} aria-hidden="true" />
+        <canvas className={styles.membrane} data-membrane="" aria-hidden="true" />
         <div className={styles.spot} aria-hidden="true" />
 
         <div className={styles.viewport} role="group" aria-label="Exposición de discos del archivo">
           <div className={styles.world} ref={worldRef}>
+            {/* the room: a floor fading into the MAT08 membrane, a light pool, an enamel ledge, cast shadows */}
+            <div className={styles.floorPlane} data-floor="" aria-hidden="true" />
+            <div className={styles.pool} data-pool="" aria-hidden="true" />
+            {SCENE_OBJECTS.map((o) => (
+              <div key={`sh-${o.id}`} className={styles.castShadow} data-shadow={o.id} aria-hidden="true" />
+            ))}
+            <div className={styles.ledge} data-ledge="" aria-hidden="true">
+              <span className={styles.ledgeTop} />
+              <span className={styles.ledgeFront}>
+                <span className={styles.ledgeGlint} />
+              </span>
+            </div>
             {SCENE_OBJECTS.map((o) => {
               if (o.kind === "cover") {
                 const album = archive[o.album!];
@@ -166,11 +189,22 @@ export default function LiveArchive() {
                         className={styles.art}
                       />
                       <span className={styles.shade} />
-                      <span className={styles.glass} />
+                      <span className={`${styles.sheen} ${styles.satin}`} />
                       <span className={styles.echo} data-echo="" />
                     </span>
-                    <span className={styles.back} />
-                    <span className={styles.spine} />
+                    <span className={styles.back}>
+                      <span className={styles.fiber} data-fiber="" />
+                      <span className={styles.shade} />
+                    </span>
+                    <Edges />
+                    {/* MAT07: a real pane, standing off the sleeve; only the found record wears it */}
+                    <span className={styles.glass} aria-hidden="true">
+                      <span className={styles.glassFace} />
+                      <span className={`${styles.gEdge} ${styles.gT}`} />
+                      <span className={`${styles.gEdge} ${styles.gB}`} />
+                      <span className={`${styles.gEdge} ${styles.gL}`} />
+                      <span className={`${styles.gEdge} ${styles.gR}`} />
+                    </span>
                   </button>
                 );
               }
@@ -178,10 +212,14 @@ export default function LiveArchive() {
                 return (
                   <div key={o.id} data-obj={o.id} className={`${styles.obj} ${styles.sleeve}`} aria-hidden="true">
                     <span className={styles.paper}>
+                      <span className={styles.fiber} data-fiber="" />
                       <span className={styles.shade} />
                     </span>
-                    <span className={styles.back} />
-                    <span className={styles.spine} />
+                    <span className={styles.back}>
+                      <span className={styles.fiber} data-fiber="" />
+                      <span className={styles.shade} />
+                    </span>
+                    <Edges />
                   </div>
                 );
               }
@@ -189,6 +227,7 @@ export default function LiveArchive() {
                 <div key={o.id} data-obj={o.id} className={`${styles.obj} ${styles.disc}`} aria-hidden="true">
                   <span className={styles.vinylBack} />
                   <span className={styles.vinyl}>
+                    <span className={`${styles.sheen} ${styles.groove}`} />
                     <span className={styles.shade} />
                   </span>
                 </div>
@@ -198,8 +237,8 @@ export default function LiveArchive() {
         </div>
         <div className={styles.beam} data-beam="" aria-hidden="true" />
         <div className={styles.veil} aria-hidden="true" />
-        <div className={styles.scrimTop} aria-hidden="true" />
-        <div className={styles.scrimBottom} aria-hidden="true" />
+        <div className={styles.scrimTop} data-scrim="" aria-hidden="true" />
+        <div className={styles.scrimBottom} data-scrim="" aria-hidden="true" />
         <div className={styles.cut} data-cut="" aria-hidden="true" />
 
         <div className={styles.heading}>

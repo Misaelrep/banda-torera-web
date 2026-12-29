@@ -340,6 +340,85 @@ export function intersects(A: Frame, B: Frame) {
   return pierces(A, B) || pierces(B, A);
 }
 
+/* ---------- one key light (H02.4) ----------
+   Upper-left-front, in world units (y up). Every material answers this same light: paper with
+   diffuse brightness and grazing fibre, covers with a soft satin, vinyl with an anisotropic
+   groove glint, enamel with a crisp highlight, glass with a sliding reflection, the floor with
+   cast shadows. */
+const LIGHT_W: V3 = (() => {
+  const v: V3 = [-0.45, 0.78, 0.43];
+  const m = Math.hypot(...v);
+  return [v[0] / m, v[1] / m, v[2] / m];
+})();
+const LIGHT_C: V3 = [LIGHT_W[0], -LIGHT_W[1], LIGHT_W[2]]; // CSS frame (y down)
+const FLOOR_Y = -1.45;
+
+/* ---------- material textures (H02.4) ----------
+   Drawn once into small bitmaps: an SVG turbulence background is re-rasterised far too often
+   under 3D transforms, a bitmap is not. Seeded, so every visit shows the same paper and weave. */
+let textures: { fiber: string; weave: string } | null = null;
+function makeTextures() {
+  if (textures) return textures;
+  const r = mulberry32(98);
+  const canvas = (w: number, h: number) => {
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    return [c, c.getContext("2d")!] as const;
+  };
+  // MAT05 fibre: short, mostly horizontal strands of warm brown and ivory, very low alpha
+  const [fc, f] = canvas(256, 256);
+  for (let k = 0; k < 1400; k++) {
+    const x = r() * 256;
+    const y = r() * 256;
+    const len = 4 + r() * 22;
+    const a = (r() - 0.5) * 0.35;
+    const light = r() < 0.4;
+    f.strokeStyle = light ? `rgba(255,250,236,${0.18 + r() * 0.2})` : `rgba(96,72,40,${0.1 + r() * 0.16})`;
+    f.lineWidth = 0.5 + r() * 0.7;
+    f.beginPath();
+    f.moveTo(x, y);
+    f.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len);
+    f.stroke();
+  }
+  for (let k = 0; k < 900; k++) {
+    f.fillStyle = r() < 0.5 ? "rgba(80,60,36,.12)" : "rgba(255,248,230,.14)";
+    f.fillRect(r() * 256, r() * 256, 1, 1);
+  }
+  // MAT08 weave breakup: low-frequency, low-contrast mottling (no visible tile)
+  const [wc, w] = canvas(320, 320);
+  const img = w.createImageData(320, 320);
+  const grid = (n: number) => Array.from({ length: n * n }, () => r());
+  const g1 = grid(8);
+  const g2 = grid(20);
+  const sample = (g: number[], n: number, x: number, y: number) => {
+    const fx = (x / 320) * n;
+    const fy = (y / 320) * n;
+    const x0 = Math.floor(fx) % n;
+    const y0 = Math.floor(fy) % n;
+    const x1 = (x0 + 1) % n;
+    const y1 = (y0 + 1) % n;
+    const u = fx - Math.floor(fx);
+    const v = fy - Math.floor(fy);
+    const su = u * u * (3 - 2 * u);
+    const sv = v * v * (3 - 2 * v);
+    return lerp(lerp(g[y0 * n + x0], g[y0 * n + x1], su), lerp(g[y1 * n + x0], g[y1 * n + x1], su), sv);
+  };
+  for (let y = 0; y < 320; y++) {
+    for (let x = 0; x < 320; x++) {
+      const v = sample(g1, 8, x, y) * 0.65 + sample(g2, 20, x, y) * 0.35;
+      const o = (y * 320 + x) * 4;
+      img.data[o] = 6;
+      img.data[o + 1] = 5;
+      img.data[o + 2] = 4;
+      img.data[o + 3] = Math.round(clamp((v - 0.35) * 1.4, 0, 1) * 120);
+    }
+  }
+  w.putImageData(img, 0, 0);
+  textures = { fiber: `url(${fc.toDataURL()})`, weave: `url(${wc.toDataURL()})` };
+  return textures;
+}
+
 /* ---------- controller ---------- */
 type Options = {
   section: HTMLElement;
@@ -356,9 +435,66 @@ export function createArchiveScene(opts: Options) {
   const els = SCENE_OBJECTS.map((o) => world.querySelector<HTMLElement>(`[data-obj="${o.id}"]`)!);
   const beam = stage.querySelector<HTMLElement>("[data-beam]");
   const cutEl = stage.querySelector<HTMLElement>("[data-cut]");
+  const floorEl = world.querySelector<HTMLElement>("[data-floor]");
+  const poolEl = world.querySelector<HTMLElement>("[data-pool]");
+  const ledgeEl = world.querySelector<HTMLElement>("[data-ledge]");
+  const shadowEls = SCENE_OBJECTS.map((o) => world.querySelector<HTMLElement>(`[data-shadow="${o.id}"]`));
+  const membraneEl = stage.querySelector<HTMLCanvasElement>("canvas[data-membrane]");
+  /* MAT08 is painted once into a canvas: as a CSS background it was re-rasterised every frame */
+  function paintMembrane() {
+    if (!membraneEl) return;
+    const w = Math.ceil(dims.W * 1.08);
+    const h = Math.ceil(dims.H * 1.08);
+    if (membraneEl.width === w && membraneEl.height === h) return;
+    membraneEl.width = w;
+    membraneEl.height = h;
+    const g = membraneEl.getContext("2d");
+    if (!g) return;
+    const vignette = () => {
+      // the membrane recedes into penumbra toward the frame (painted in, not masked)
+      g.globalCompositeOperation = "destination-in";
+      const r = g.createRadialGradient(w * 0.55, h * 0.45, 0, w * 0.55, h * 0.45, Math.max(w, h) * 0.62);
+      r.addColorStop(0, "#000");
+      r.addColorStop(0.35, "#000");
+      r.addColorStop(1, "rgba(0,0,0,0)");
+      g.fillStyle = r;
+      g.fillRect(0, 0, w, h);
+      g.globalCompositeOperation = "source-over";
+    };
+    // micro-weave: threads pass over and under, so neighbouring rows are offset (a plain grid
+    // of lines would read as scanlines)
+    const tile = document.createElement("canvas");
+    tile.width = 4;
+    tile.height = 4;
+    const t = tile.getContext("2d");
+    if (t) {
+      t.fillStyle = "rgba(255,240,220,0.035)";
+      t.fillRect(0, 0, 2, 1);
+      t.fillRect(2, 2, 2, 1);
+      t.fillStyle = "rgba(0,0,0,0.13)";
+      t.fillRect(2, 1, 2, 1);
+      t.fillRect(0, 3, 2, 1);
+      const weave = g.createPattern(tile, "repeat");
+      if (weave) {
+        g.fillStyle = weave;
+        g.fillRect(0, 0, w, h);
+      }
+    }
+    // the weave's slight irregularity, so no repetition can be read
+    const img = new Image();
+    img.onload = () => {
+      const pat = g.createPattern(img, "repeat");
+      if (!pat) return;
+      g.fillStyle = pat;
+      g.fillRect(0, 0, w, h);
+      vignette();
+    };
+    img.src = makeTextures().weave.slice(4, -1);
+  }
   let cutting = false;
   const coverIndex = (album: number) => SCENE_OBJECTS.findIndex((o) => o.album === album);
   const q = (sel: string) => Array.from(stage.querySelectorAll<HTMLElement>(sel));
+  const scrims = q("[data-scrim]");
   const late = q("[data-late]");
   const early = q("[data-early]");
   const intro = q("[data-intro]");
@@ -416,10 +552,22 @@ export function createArchiveScene(opts: Options) {
   const echoOf = (album: number) => els[coverIndex(album)].querySelector<HTMLElement>("[data-echo]")!;
 
   function setVars() {
+    // textures are written inline once: an image reached through a var() is re-resolved on every
+    // style change of an ancestor and forces a repaint of the whole layer
+    const tex = makeTextures();
+    stage.querySelectorAll<HTMLElement>("[data-fiber]").forEach((el) => {
+      if (!el.style.backgroundImage) el.style.backgroundImage = tex.fiber;
+    });
+    paintMembrane();
     stage.style.setProperty("--S", `${dims.S}px`);
     stage.style.setProperty("--prot-x", `${-dims.shiftX}px`);
     stage.style.setProperty("--prot-y", `${-dims.shiftY}px`);
     stage.style.setProperty("--persp", `${dims.P}px`);
+    const S = dims.S;
+    // the room is laid out in world units; its planes are small elements scaled up
+    if (floorEl) floorEl.style.transform = `translate3d(0px,${-FLOOR_Y * S}px,${-5 * S}px) rotateX(90deg) scale(${(18 * S) / 1000})`;
+    if (poolEl) poolEl.style.transform = `translate3d(0px,${(-FLOOR_Y - 0.01) * S}px,${(ZP - 0.25) * S}px) rotateX(90deg) scale(${(4.2 * S) / 600})`;
+    if (ledgeEl) ledgeEl.style.transform = `translate3d(0px,${0.515 * S}px,${(ZP + 0.11) * S}px)`;
   }
   function report(s: StageId) {
     if (s === lastStage) return;
@@ -542,7 +690,10 @@ export function createArchiveScene(opts: Options) {
     if (!w) written.set(el, (w = {}));
     if (w[prop] === value) return;
     w[prop] = value;
-    if (prop === "transform") el.style.transform = value;
+    if (prop.startsWith("data-")) {
+      if (value) el.setAttribute(prop, value);
+      else el.removeAttribute(prop);
+    } else if (prop === "transform") el.style.transform = value;
     else if (prop === "visibility") el.style.visibility = value;
     else if (value === "") el.style.removeProperty(prop);
     else el.style.setProperty(prop, value);
@@ -665,9 +816,15 @@ export function createArchiveScene(opts: Options) {
       ahead[i] = { x: x + sp2.x.v * la, y: y + sp2.y.v * la, z: z + sp2.z.v * la, rx: rx + sp2.rx.v * la, ry: ry + sp2.ry.v * la, rz: rz + sp2.rz.v * la, s };
       const el = els[i];
       put(el, "transform", `translate3d(${(x * S).toFixed(1)}px,${(-y * S).toFixed(1)}px,${(z * S).toFixed(1)}px) rotateY(${ry.toFixed(2)}deg) rotateX(${rx.toFixed(2)}deg) rotateZ(${rz.toFixed(2)}deg) scale(${s.toFixed(3)})`);
+      const lit = lightObject(o, el, i, x, y, z, rx, ry, rz, s, isP);
+      castShadow(i, x, y, z, ry, s);
       const depth = depthOf(x, y, z);
       const fog = clamp((depth - 3.4) * 0.08, 0, 0.32);
-      const shade = isP ? t.shade + fog * (1 - smooth(T.s04, T.s05, time)) : clamp(t.shade + fog + cam.dim * 0.22, 0, 0.88);
+      // staging darkness + fog + the key light's diffuse term (the found record is exempt once revealed)
+      const reveal = isP ? smooth(T.s04 + 0.3, T.s05 - 0.2, time) : 0;
+      const shade = isP
+        ? clamp(t.shade + fog * (1 - reveal) + lit * (1 - reveal), 0, 0.9)
+        : clamp(t.shade + fog + cam.dim * 0.22 + lit, 0, 0.9);
       put(el, "--shade", shade.toFixed(2));
       const blur = isP && time >= T.s05 - 0.4 ? 0 : Math.min(6, Math.abs(depth - focus) * blurK);
       // whole-pixel steps: software rasterisers re-blur only when the step changes
@@ -679,6 +836,7 @@ export function createArchiveScene(opts: Options) {
       put(el, "visibility", near <= 0 ? "hidden" : "");
     });
     separate(dt, protRow);
+    lightLedge();
     // legibility: a light sleeve near the lens raises the scrims behind the texts
     let glare = 0;
     SCENE_OBJECTS.forEach((o, i) => {
@@ -688,9 +846,91 @@ export function createArchiveScene(opts: Options) {
       if (depth > 0.1) glare = Math.max(glare, clamp((2.1 - depth) / 1.4, 0, 1));
     });
     const scrim = scrimSpring.step(time >= T.s05 ? 0 : glare, dt);
-    put(stage, "--glare", scrim.toFixed(2));
+    for (const el of scrims) put(el, "--glare", scrim.toFixed(2));
     if (restless > 0.002) section.dataset.settling = "";
     else delete section.dataset.settling;
+  }
+
+  /* material response to the key light; returns the extra darkness from the diffuse term */
+  function lightObject(o: SceneObject, el: HTMLElement, i: number, x: number, y: number, z: number, rx: number, ry: number, rz: number, s: number, isP: boolean) {
+    const F = frameOf(x, y, z, rx, ry, rz, s, o.kind === "disc");
+    const cc: V3 = [view.pos[0], -view.pos[1], view.pos[2]];
+    const V = sub(cc, F.c);
+    const vl = Math.hypot(V[0], V[1], V[2]) || 1;
+    for (let k = 0; k < 3; k++) V[k] /= vl;
+    const front = dot(F.n, V) >= 0;
+    const n: V3 = front ? F.n : [-F.n[0], -F.n[1], -F.n[2]];
+    const lam = Math.max(0, dot(n, LIGHT_C));
+    const H: V3 = [LIGHT_C[0] + V[0], LIGHT_C[1] + V[1], LIGHT_C[2] + V[2]];
+    const hl = Math.hypot(H[0], H[1], H[2]) || 1;
+    for (let k = 0; k < 3; k++) H[k] /= hl;
+    const nh = Math.max(0, dot(n, H));
+    const hu = dot(H, F.u) * (front ? 1 : -1);
+    const hv = dot(H, F.v);
+    // of each pair of opposite edges only the one turned to the lens can be seen: draw just that one
+    const vu = dot(V, F.u);
+    const vv = dot(V, F.v);
+    // far away an edge is under a pixel: not worth a layer
+    const edgeOn = Math.abs(dot(F.n, V)) < 0.985 && vl < 7;
+    put(el, "data-ex", edgeOn ? (vu > 0 ? "r" : "l") : "");
+    put(el, "data-ey", edgeOn ? (vv > 0 ? "b" : "t") : "");
+    if (o.kind === "disc") {
+      // grooves glint along the radius parallel to the half-vector's projection
+      put(el, "--ha", `${Math.round((Math.atan2(hv, hu) * 180) / Math.PI)}deg`);
+      put(el, "--spec", (front ? 0.3 + 0.7 * nh ** 3 : 0).toFixed(2));
+      put(el, "data-lit", front && vl < 9 ? "1" : "");
+      return (1 - lam) * 0.18;
+    }
+    // paper: fibre reads when the light grazes the sheet, and almost vanishes face-on
+    put(el, "--fib", (Math.round((0.18 + 0.62 * clamp(1 - lam * 1.25, 0, 1)) * 10) / 10).toFixed(1));
+    if (o.kind === "cover") {
+      const quiet = isP && time >= T.s04 + 0.3;
+      const sp = quiet || !front ? 0 : 0.9 * nh ** 6;
+      put(el, "--spec", sp.toFixed(2));
+      put(el, "data-lit", sp > 0.03 ? "1" : "");
+      put(el, "data-glazed", isP && time > T.s04 ? "1" : "");
+      put(el, "--hx", `${Math.round(clamp(hu * 70, -60, 60))}%`);
+      put(el, "--hy", `${Math.round(clamp(hv * 70, -60, 60))}%`);
+      if (isP) put(el, "--gx", `${Math.round(clamp(-hu * 140, -60, 60))}%`);
+      return isP ? (1 - lam) * 0.16 : (1 - lam) * 0.22;
+    }
+    return (1 - lam) * 0.24;
+  }
+  function depthOfShown(i: number) {
+    const p = shown[i];
+    const v = [p.x - view.pos[0], p.y - view.pos[1], p.z - view.pos[2]];
+    const fwd = [-Math.sin(view.yaw) * Math.cos(view.pitch), Math.sin(view.pitch), -Math.cos(view.yaw) * Math.cos(view.pitch)];
+    return v[0] * fwd[0] + v[1] * fwd[1] + v[2] * fwd[2];
+  }
+  /* soft shadow on the floor along the key light; it widens and fades with height */
+  function castShadow(i: number, x: number, y: number, z: number, ry: number, s: number) {
+    const el = shadowEls[i];
+    if (!el) return;
+    const h = y - FLOOR_Y;
+    const k = h / LIGHT_W[1];
+    const sx = x - LIGHT_W[0] * k;
+    const sz = z - LIGHT_W[2] * k;
+    const S = dims.S;
+    const foot = 0.35 + 0.65 * Math.abs(Math.cos(ry * DEG));
+    const spread = 0.8 + 0.32 * h;
+    const sc = (S / 200) * s * spread;
+    put(el, "transform", `translate3d(${(sx * S).toFixed(1)}px,${(-FLOOR_Y * S - 1).toFixed(1)}px,${(sz * S).toFixed(1)}px) rotateX(90deg) rotateZ(${(-ry * 0.5).toFixed(1)}deg) scale(${(sc * foot).toFixed(3)},${(sc * (0.45 + 0.4 * (1 - foot))).toFixed(3)})`);
+    const op = clamp(0.75 - h * 0.17, 0.12, 0.7) * (shown[i] && depthOfShown(i) > 0.3 ? 1 : 0);
+    put(el, "opacity", op.toFixed(2));
+    put(el, "visibility", op < 0.05 ? "hidden" : "");
+  }
+  /* MAT06: the enamel ledge's highlight slides as the camera moves around it */
+  function lightLedge() {
+    if (!ledgeEl) return;
+    const cc: V3 = [view.pos[0], -view.pos[1], view.pos[2]];
+    const pos: V3 = [0, 0.515, ZP + 0.11];
+    const V = sub(cc, pos);
+    const vl = Math.hypot(V[0], V[1], V[2]) || 1;
+    const H: V3 = [LIGHT_C[0] + V[0] / vl, LIGHT_C[1] + V[1] / vl, LIGHT_C[2] + V[2] / vl];
+    const hl = Math.hypot(H[0], H[1], H[2]) || 1;
+    // front face normal is +z: the glint sits where the half-vector leans along the bar
+    put(ledgeEl, "--lx", `${Math.round(clamp(230 - (H[0] / hl) * 900, -20, 480))}%`);
+    put(ledgeEl, "--lspec", clamp(0.25 + (H[2] / hl) * 0.9, 0.15, 0.95).toFixed(2));
   }
 
   /* residual layer, part two: overlapping records yield to each other by mass. Push when two
@@ -838,9 +1078,9 @@ export function createArchiveScene(opts: Options) {
       return;
     }
     gsap.timeline({ onComplete: () => void (cutting = false) })
-      .to(cutEl, { opacity: 1, duration: 0.16, ease: "power1.in" })
+      .to(cutEl, { autoAlpha: 1, duration: 0.16, ease: "power1.in" })
       .call(land)
-      .to(cutEl, { opacity: 0, duration: 0.34, ease: "power1.out" });
+      .to(cutEl, { autoAlpha: 0, duration: 0.34, ease: "power1.out" });
   }
   function killScroll() {
     st?.kill(false);
@@ -987,6 +1227,7 @@ export function createArchiveScene(opts: Options) {
       0.06,
     );
     r.to(els[coverIndex(from)], { "--glass": 0, duration: 0.25 }, 0);
+    r.call(() => els[coverIndex(album)].setAttribute("data-glazed", "1"), [], 0.95);
     r.to(els[coverIndex(album)], { "--glass": 1, duration: 0.35 }, 1.0);
     r.call(() => {
       gsap.fromTo(echoOf(album), { opacity: 0.8, scale: 1 }, { opacity: 0, scale: 1.13, duration: 0.86, ease: "power2.out" });
