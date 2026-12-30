@@ -66,34 +66,91 @@
   inset: 0;
   pointer-events: none;
 }
-/* membrane panels (MAT08) standing off the diffuser: tensioned fabric in a thin frame, lit from
-   the upper left; they separate the chamber into planes without competing with the records */
-.panel {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  visibility: hidden;
-  background:
-    linear-gradient(#060708 0, transparent 22% 64%, #050607 100%),
-    linear-gradient(96deg, #ffffff08, transparent 30%),
-    repeating-linear-gradient(90deg, #0d0e11 0 calc(var(--S) * 0.05), #08090b calc(var(--S) * 0.05) calc(var(--S) * 0.06)),
-    #0b0c0e;
-  box-shadow:
-    inset 0 1px 0 #3a3e46,
-    inset 1px 0 0 #2a2d33,
-    0 0 0 1px #040405;
-  will-change: transform;
-}
-/* graphite columns between the stations: near, dark, one lit edge toward the key light */
+/* membrane panels (MAT08) standing off the diffuser: tensioned fabric in a thin frame. They
+   stand on the floor. H02.6.1 · depth through light: each plane is grazed from the side that
+   faces the story's light (data-lt), so the slats and the column edges read only on that side;
+   the light field's penumbra decides how much of it is seen, and distance lowers the plane's
+   own opacity over the dark wall. No extra layers: the side flips rarely, the rest is the
+   compositor's. */
+.panel,
 .column {
   position: absolute;
   left: 50%;
   top: 50%;
   visibility: hidden;
+  will-change: transform, opacity;
+}
+.panel {
+  --lt: 90deg;
   background:
-    linear-gradient(#050607 0, transparent 26% 66%, #040505 100%),
-    linear-gradient(90deg, #4b5059 0 1px, #1a1c20 1px 5%, #0d0e10 40%, #08090a);
+    linear-gradient(#060708 0, #06070800 26%, #06070800 86%, #030304 100%),
+    linear-gradient(var(--lt), #aab4c034, #aab4c000 55%),
+    repeating-linear-gradient(90deg, #0d0e11 0 calc(var(--S) * 0.047), #363b43 calc(var(--S) * 0.05), #0b0c0e calc(var(--S) * 0.055) calc(var(--S) * 0.06)),
+    #0b0c0e;
+  box-shadow:
+    inset 0 1px 0 #2a2d33,
+    0 0 0 1px #040405;
+}
+.panel[data-lt="l"] { box-shadow: inset 2px 0 0 #8792a080, inset 0 1px 0 #2a2d33, 0 0 0 1px #040405; }
+.panel[data-lt="r"] { --lt: 270deg; box-shadow: inset -2px 0 0 #8792a080, inset 0 1px 0 #2a2d33, 0 0 0 1px #040405; }
+/* graphite columns between the stations: dark; an architectural edge and a narrow polished
+   reflection on the side facing the light, strongest at the height where the records are */
+.column {
+  --lt: 90deg;
+  background:
+    linear-gradient(#070809 0, #07080900 58%, #07080900 86%, #070809 100%),
+    linear-gradient(var(--lt), #9aa3ae70 0 1px, #4d555e 1px 2.5px, #1a1c20 2.5px 7%, #2a2e3400 9%, #aab3bf1c 14%, #aab3bf00 22%),
+    linear-gradient(90deg, #15171a, #0c0d0f 40%, #070809);
+}
+.column[data-lt="r"] { --lt: 270deg; }
+
+/* the floor's mirror of the story's light: a soft warm streak from the wall's foot (the floor
+   itself is painted with the wall) */
+.floorGlow {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 360px;
+  height: 520px;
+  margin-left: -180px;
+  transform-origin: 180px 0;
+  background:
+    radial-gradient(42% 72% at 50% 0, #efe2d659, #d6a89a2a 30%, #a0302412 58%, transparent 78%);
+  opacity: 0;
+  will-change: transform, opacity;
+  pointer-events: none;
+}
+
+/* the finale's thread: a line of light on the floor, station to station, then on into the
+   lit depth (the present). Placed per frame in 2.5D: translate, rotate, scale. */
+.thread {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 100px;
+  height: 2px;
+  margin-top: -1px;
+  transform-origin: 0 50%;
+  visibility: hidden;
+  background: linear-gradient(90deg, #ff6b57, #e8322a 50%, #ff8b72);
+  box-shadow: 0 0 5px 1px #d0261d99;
   will-change: transform;
+  pointer-events: none;
+}
+.threadOn { background: linear-gradient(90deg, #ff8b72, #ffd9cc 70%, #ffeee800); box-shadow: 0 0 7px 1px #ff9c8a66; }
+.node {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border-radius: 50%;
+  visibility: hidden;
+  background: #ffe6dc;
+  box-shadow: 0 0 0 2px #e0302a, 0 0 12px 3px #e0302a80;
+  will-change: transform, opacity;
+  pointer-events: none;
 }
 
 /* L05 on the wall: a neutral museum light behind each composition */
@@ -370,6 +427,7 @@
 .dBack {
   backface-visibility: hidden;
   background-color: #2a0410;
+  background-image: var(--ib, none);
   background-size: 100% 100%;
 }
 .dFront {
@@ -382,6 +440,7 @@
 .dLit {
   position: absolute;
   inset: 0;
+  background-image: var(--il, none);
   background-size: 100% 100%;
   opacity: var(--lit, 0);
   will-change: opacity;
@@ -394,6 +453,7 @@
   inset: 0;
   display: none;
   border-radius: 50%;
+  background-image: var(--ig, none);
   background-size: 100% 100%;
   transform: rotate(var(--ha, 0deg));
   opacity: var(--spec);
@@ -567,12 +627,22 @@
   opacity: var(--head);
   text-shadow: 0 2px 24px #000;
 }
-.intro {
+.intro,
+.coda {
   color: var(--muted);
   line-height: 1.5;
   margin: 12px 0 0;
   max-width: 30ch;
-  opacity: var(--head);
+}
+.intro { opacity: calc(var(--head) * clamp(0, 1 - var(--coda, 0) * 50, 1)); }
+/* the finale's closing line: one story, still playing today (it hands over to the present) */
+.coda {
+  position: absolute;
+  top: 100%;
+  margin: 0;
+  translate: 0 -100%;
+  color: #efe7d8;
+  opacity: var(--coda, 0);
 }
 
 /* R05 · editorial: no box. Type set in the penumbra beside the object, line by line (--fp);
@@ -599,16 +669,27 @@
   opacity: clamp(0, calc(var(--fp) * 3), 1);
 }
 .ficha[data-side="r"] { left: 8%; }
+/* two levels. Recognition (year, title) arrives with the cover during the film, driven by its
+   clock (--fp). Exploration (index, label, catalogue, the note) shows once the film is paused
+   or a year is held: it stays out of the way of the first reading. */
 .ficha > * {
   --i: 0;
-  --o: clamp(0, calc(var(--fp) * 5 - var(--i)), 1);
+  --o: clamp(0, calc(var(--fp) * 2.6 - var(--i)), 1);
   opacity: var(--o);
   translate: 0 calc((1 - var(--o)) * 12px);
 }
-.ficha > :nth-child(2) { --i: 0.6; }
-.ficha > :nth-child(3) { --i: 1.4; }
-.ficha > :nth-child(4) { --i: 2.4; }
-.ficha > :nth-child(5) { --i: 3.2; }
+.ficha > :nth-child(3) { --i: 0.7; }
+.ficha > .l2 {
+  opacity: 0;
+  translate: 0 8px;
+  transition: opacity 0.45s ease, translate 0.45s ease;
+}
+.archive[data-playing="0"] .ficha > .l2 {
+  opacity: var(--o);
+  translate: 0 0;
+}
+.archive[data-playing="0"] .ficha > dl { transition-delay: 0.08s; }
+.archive[data-playing="0"] .ficha > .source { transition-delay: 0.16s; }
 .meta {
   display: flex;
   align-items: center;
@@ -824,6 +905,7 @@
 
 /* ---------- reduced motion: the settled composition, the card, instant changes ---------- */
 .archive[data-mode="static"] .ficha { --fp: 1 !important; visibility: visible !important; }
+.archive[data-mode="static"] .ficha > .l2 { opacity: 1; translate: 0 0; }
 @media (prefers-reduced-motion: reduce) {
   .archive *,
   .archive *::before,

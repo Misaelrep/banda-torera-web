@@ -165,6 +165,8 @@ const STATIONS: Station[] = [
   },
 ];
 const FLOOR_Y = 1.32; // CSS frame: below the records
+/* where the trajectory leads: the lit depth beyond 2001 (the present, still to come) */
+const PRESENT: V3 = [16.8, 0, -1.7];
 const WALL_Z = -7.5;
 
 /* ambient archive: loose sleeves and black records adrift in depth (H02.3 decomposition) */
@@ -198,11 +200,11 @@ export const AMBIENT_COUNT = AMBIENT.length;
    2.5D: flat screen-space layers placed by projecting their world position through the camera,
    so they keep exact parallax and occlusion order at the cost of a translate and a scale. */
 export const PANELS: { x: number; z: number; w: number; y0: number; y1: number }[] = [
-  { x: -3.4, z: -5.0, w: 1.7, y0: -2.0, y1: 1.9 },
-  { x: 1.7, z: -5.4, w: 2.1, y0: -2.3, y1: 1.7 },
-  { x: 5.8, z: -4.8, w: 1.6, y0: -1.8, y1: 2.0 },
-  { x: 10.3, z: -5.3, w: 2.2, y0: -2.2, y1: 1.8 },
-  { x: 14.6, z: -5.0, w: 1.7, y0: -2.0, y1: 1.9 },
+  { x: -3.4, z: -5.0, w: 1.7, y0: -2.0, y1: 1.32 },
+  { x: 1.7, z: -5.4, w: 2.1, y0: -2.3, y1: 1.32 },
+  { x: 5.8, z: -4.8, w: 1.6, y0: -1.8, y1: 1.32 },
+  { x: 10.3, z: -5.3, w: 2.2, y0: -2.2, y1: 1.32 },
+  { x: 14.6, z: -5.0, w: 1.7, y0: -2.0, y1: 1.32 },
 ];
 export const COLUMNS: { x: number; z: number; w: number }[] = [
   { x: 1.9, z: -3.9, w: 0.4 },
@@ -213,7 +215,7 @@ export const COLUMNS: { x: number; z: number; w: number }[] = [
 /* The back wall is drawn in screen space (a 3D plane that large costs a full-screen composite
    of a huge layer every frame); its parallax is computed from the camera. It repeats every PX. */
 const PX = 8.8;
-const WALL = { x0: -2 * PX, x1: 2 * PX, y0: -4.2, y1: 3.4 };
+const WALL = { x0: -2 * PX, x1: 2 * PX, y0: -4.2, y1: 3.8 }; // the floor is painted below its foot
 
 /* ---------- textures, painted once ---------- */
 function makeFiber() {
@@ -241,146 +243,205 @@ function makeFiber() {
 /* The red disc, painted once per size in two lightings of the same lacquer: "shadow" (deep
    wine, slightly violet; it keeps chroma where the light does not reach) and "lit" (scarlet,
    the polished land brighter than the grooves). The light is a cross-fade between the two, so
-   the red is never greyed by a black veil. A third layer holds the anisotropic groove glint:
-   a bow-tie of fine lines that only lives on the crests. Radii as fractions of the radius:
-   label 0–0.33 · land 0.333–0.475 (carries the engraving) · grooves 0.485–0.955 · rim. */
-type DiscPaint = { base: string; lit: string; glint: string; back: string };
-function paintDisc(px: number): DiscPaint {
-  const make = () => {
-    const c = document.createElement("canvas");
-    c.width = c.height = px;
-    return c;
-  };
+   the red is never greyed by a black veil. A third layer holds the anisotropic groove glint.
+   Radii as fractions of the radius: label 0–0.33 · land 0.333–0.475 (carries the engraving) ·
+   grooves 0.485–0.955 · rim.
+   H02.6.1 · the grooves are no longer stroked rings (concentric strokes at ~1.3 px alias into a
+   zone-plate moiré inside the texture itself). They are written per pixel as a band-limited
+   sinusoid of the radius, pitch ≥ 2.4 texture px, so the texture carries no frequency it cannot
+   hold. Three sizes are painted (1, ½, ¼) and each disc wears the one closest to its size on
+   screen: the browser never has to shrink fine grooves, which is where the moiré came from. */
+type DiscLevel = { base: string; lit: string; glint: string };
+type DiscPaint = { levels: DiscLevel[]; px: number };
+const TRACKS = [0.62, 0.74, 0.86];
+const hash1 = (n: number) => {
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+};
+type Pal = { crest: V3; valley: string; land: string; landHi: string; label: string; labelEdge: string; rimHi: string; rimLo: string; depth: string };
+function discCanvas(px: number) {
+  const c = document.createElement("canvas");
+  c.width = c.height = px;
+  return c;
+}
+/* groove relief: alpha of the crest colour over the valley; a smooth band between songs */
+function grooveLayer(px: number, rgb: V3, amp: number, pitch: number) {
+  const c = discCanvas(px);
+  const g = c.getContext("2d")!;
+  const img = g.createImageData(px, px);
+  const d = img.data;
   const R = px / 2;
-  const pitch = Math.max(1.3, px / 380);
-  const tracks = [0.62, 0.74, 0.86];
-  const face = (pal: { crest: string; valley: string; land: string; landHi: string; label: string; labelEdge: string; rimHi: string; rimLo: string; depth: string }, withLand = true) => {
-    const c = make();
-    const g = c.getContext("2d")!;
-    g.translate(R, R);
-    // grooves
-    g.fillStyle = pal.valley;
-    g.beginPath();
-    g.arc(0, 0, R * 0.955, 0, Math.PI * 2);
-    g.fill();
-    const rnd = mulberry32(7);
-    g.lineWidth = pitch * 0.52;
-    for (let r = R * 0.485; r < R * 0.952; r += pitch) {
+  const r0 = R * 0.485;
+  const r1 = R * 0.952;
+  for (let y = 0; y < px; y++) {
+    const dy = y + 0.5 - R;
+    for (let x = 0; x < px; x++) {
+      const dx = x + 0.5 - R;
+      const r = Math.sqrt(dx * dx + dy * dy);
+      if (r < r0 - 1 || r > r1 + 1) continue;
       const f = r / R;
-      if (tracks.some((t) => Math.abs(f - t) < 0.0055)) continue;
-      g.globalAlpha = 0.72 + rnd() * 0.28;
-      g.strokeStyle = pal.crest;
-      g.beginPath();
-      g.arc(0, 0, r, 0, Math.PI * 2);
-      g.stroke();
+      let band = 0;
+      for (const t of TRACKS) band = Math.max(band, 1 - clamp((Math.abs(f - t) * R - R * 0.0045) / 1.2, 0, 1));
+      const u = r / pitch;
+      const gi = Math.floor(u);
+      // each groove its own depth (the music is louder or softer); each song its own sheen
+      const song = f < TRACKS[0] ? 0 : f < TRACKS[1] ? 1 : f < TRACKS[2] ? 2 : 3;
+      const ga = (0.7 + 0.3 * hash1(gi)) * (0.9 + 0.1 * hash1(song + 50));
+      const prof = 0.5 + 0.5 * Math.cos(2 * Math.PI * u);
+      const edge = clamp(r - r0 + 1, 0, 1) * clamp(r1 + 1 - r, 0, 1);
+      // the band between songs is flat lacquer: crest tone, no relief
+      const a = (prof * ga * (1 - band) + band * 0.85) * amp * edge;
+      const i = (y * px + x) * 4;
+      d[i] = rgb[0];
+      d[i + 1] = rgb[1];
+      d[i + 2] = rgb[2];
+      d[i + 3] = Math.round(clamp(a, 0, 1) * 255);
     }
-    g.globalAlpha = 1;
-    // track bands: smooth lacquer between songs
-    for (const t of tracks) {
-      g.strokeStyle = pal.land;
-      g.lineWidth = R * 0.009;
-      g.beginPath();
-      g.arc(0, 0, R * t, 0, Math.PI * 2);
-      g.stroke();
-    }
-    // depth of the lacquer: deeper toward the rim
-    const dg = g.createRadialGradient(0, 0, R * 0.5, 0, 0, R * 0.955);
-    dg.addColorStop(0, "rgba(0,0,0,0)");
-    dg.addColorStop(1, pal.depth);
-    g.fillStyle = dg;
-    g.beginPath();
-    g.arc(0, 0, R * 0.955, 0, Math.PI * 2);
-    g.fill();
-    // rim: a rounded bevel, a lit crest, the lip
-    const rg = g.createRadialGradient(0, 0, R * 0.952, 0, 0, R);
-    rg.addColorStop(0, pal.valley);
-    rg.addColorStop(0.25, pal.rimHi);
-    rg.addColorStop(0.7, pal.rimLo);
-    rg.addColorStop(1, "rgba(0,0,0,0)");
-    g.fillStyle = rg;
-    g.beginPath();
-    g.arc(0, 0, R, 0, Math.PI * 2);
-    g.arc(0, 0, R * 0.952, 0, Math.PI * 2, true);
-    g.fill();
-    if (withLand) {
-      // land: smooth and polished, a soft dished profile
-      const lg = g.createRadialGradient(0, 0, R * 0.333, 0, 0, R * 0.485);
-      lg.addColorStop(0, pal.land);
-      lg.addColorStop(0.55, pal.landHi);
-      lg.addColorStop(0.92, pal.land);
-      lg.addColorStop(1, pal.labelEdge);
-      g.fillStyle = lg;
-      g.beginPath();
-      g.arc(0, 0, R * 0.485, 0, Math.PI * 2);
-      g.fill();
-      // label: bead-blasted, matte; a fine micro-grain
-      g.fillStyle = pal.label;
-      g.beginPath();
-      g.arc(0, 0, R * 0.33, 0, Math.PI * 2);
-      g.fill();
-      const gr = mulberry32(33);
-      for (let i = 0; i < px * 3; i++) {
-        const a = gr() * Math.PI * 2;
-        const rr = Math.sqrt(gr()) * R * 0.325;
-        g.fillStyle = gr() < 0.5 ? "rgba(255,200,190,0.05)" : "rgba(0,0,0,0.08)";
-        g.fillRect(Math.cos(a) * rr, Math.sin(a) * rr, 1, 1);
-      }
-      g.strokeStyle = pal.labelEdge;
-      g.lineWidth = R * 0.008;
-      g.beginPath();
-      g.arc(0, 0, R * 0.333, 0, Math.PI * 2);
-      g.stroke();
-      // spindle hole, with a lit lip
-      g.fillStyle = "#050203";
-      g.beginPath();
-      g.arc(0, 0, R * 0.019, 0, Math.PI * 2);
-      g.fill();
-    }
-    return c;
-  };
-  const shadowPal = { crest: "#470815", valley: "#33050f", land: "#4a0815", landHi: "#5a0a19", label: "#3a0611", labelEdge: "#1e020a", rimHi: "#6a0c1a", rimLo: "#2a030b", depth: "rgba(14,0,8,0.45)" };
-  const litPal = { crest: "#cc272d", valley: "#9c1520", land: "#c01b24", landHi: "#de3733", label: "#a8151e", labelEdge: "#4a050d", rimHi: "#f0644f", rimLo: "#7a0a12", depth: "rgba(40,0,6,0.35)" };
-  const base = face(shadowPal);
-  const lit = face(litPal);
-  // anisotropic glint: fine lines on the crests, in two opposed lobes, hue-shifting from a
-  // near-white core to a saturated orange-red falloff (the lacquer tints its own reflection)
-  const gl = make();
-  const g = gl.getContext("2d")!;
-  const cg = g.createConicGradient(0, R, R);
-  const lobe = (c0: number) => {
-    cg.addColorStop(c0, "rgba(255,244,236,0.95)");
-    cg.addColorStop(c0 + 0.012, "rgba(255,150,118,0.55)");
-    cg.addColorStop(c0 + 0.03, "rgba(232,58,40,0.2)");
-    cg.addColorStop(c0 + 0.05, "rgba(232,58,40,0)");
-  };
-  cg.addColorStop(0, "rgba(255,244,236,0.95)");
-  cg.addColorStop(0.012, "rgba(255,150,118,0.55)");
-  cg.addColorStop(0.03, "rgba(232,58,40,0.2)");
-  cg.addColorStop(0.05, "rgba(232,58,40,0)");
-  cg.addColorStop(0.45, "rgba(232,58,40,0)");
-  cg.addColorStop(0.47, "rgba(232,58,40,0.2)");
-  cg.addColorStop(0.488, "rgba(255,150,118,0.55)");
-  lobe(0.5);
-  cg.addColorStop(0.95, "rgba(232,58,40,0)");
-  cg.addColorStop(0.97, "rgba(232,58,40,0.2)");
-  cg.addColorStop(0.988, "rgba(255,150,118,0.55)");
-  cg.addColorStop(1, "rgba(255,244,236,0.95)");
-  g.strokeStyle = cg;
-  g.lineWidth = pitch * 0.45;
-  for (let r = R * 0.487; r < R * 0.95; r += pitch) {
-    const f = r / R;
-    if (tracks.some((t) => Math.abs(f - t) < 0.0055)) continue;
-    g.beginPath();
-    g.arc(R, R, r, 0, Math.PI * 2);
-    g.stroke();
   }
-  // the rim's crest catches the same lobes, wider
-  g.lineWidth = R * 0.012;
+  g.putImageData(img, 0, 0);
+  return c;
+}
+function discFace(px: number, pal: Pal, amp: number, pitch: number) {
+  const c = discCanvas(px);
+  const g = c.getContext("2d")!;
+  const R = px / 2;
+  g.translate(R, R);
+  g.fillStyle = pal.valley;
   g.beginPath();
-  g.arc(R, R, R * 0.965, 0, Math.PI * 2);
+  g.arc(0, 0, R * 0.955, 0, Math.PI * 2);
+  g.fill();
+  g.drawImage(grooveLayer(px, pal.crest, amp, pitch), -R, -R);
+  // depth of the lacquer: deeper toward the rim
+  const dg = g.createRadialGradient(0, 0, R * 0.5, 0, 0, R * 0.955);
+  dg.addColorStop(0, "rgba(0,0,0,0)");
+  dg.addColorStop(1, pal.depth);
+  g.fillStyle = dg;
+  g.beginPath();
+  g.arc(0, 0, R * 0.955, 0, Math.PI * 2);
+  g.fill();
+  // rim: a rounded bevel, a lit crest, the lip
+  const rg = g.createRadialGradient(0, 0, R * 0.952, 0, 0, R);
+  rg.addColorStop(0, pal.valley);
+  rg.addColorStop(0.25, pal.rimHi);
+  rg.addColorStop(0.7, pal.rimLo);
+  rg.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = rg;
+  g.beginPath();
+  g.arc(0, 0, R, 0, Math.PI * 2);
+  g.arc(0, 0, R * 0.952, 0, Math.PI * 2, true);
+  g.fill();
+  // land: smooth and polished, a soft dished profile
+  const lg = g.createRadialGradient(0, 0, R * 0.333, 0, 0, R * 0.485);
+  lg.addColorStop(0, pal.land);
+  lg.addColorStop(0.55, pal.landHi);
+  lg.addColorStop(0.92, pal.land);
+  lg.addColorStop(1, pal.labelEdge);
+  g.fillStyle = lg;
+  g.beginPath();
+  g.arc(0, 0, R * 0.485, 0, Math.PI * 2);
+  g.fill();
+  // label: bead-blasted, matte; a fine micro-grain
+  g.fillStyle = pal.label;
+  g.beginPath();
+  g.arc(0, 0, R * 0.33, 0, Math.PI * 2);
+  g.fill();
+  const gr = mulberry32(33);
+  for (let i = 0; i < px * 3; i++) {
+    const a = gr() * Math.PI * 2;
+    const rr = Math.sqrt(gr()) * R * 0.325;
+    g.fillStyle = gr() < 0.5 ? "rgba(255,200,190,0.05)" : "rgba(0,0,0,0.08)";
+    g.fillRect(Math.cos(a) * rr, Math.sin(a) * rr, 1, 1);
+  }
+  g.strokeStyle = pal.labelEdge;
+  g.lineWidth = R * 0.008;
+  g.beginPath();
+  g.arc(0, 0, R * 0.333, 0, Math.PI * 2);
   g.stroke();
-  const back = face(shadowPal);
-  return { base: `url(${base.toDataURL()})`, lit: `url(${lit.toDataURL()})`, glint: `url(${gl.toDataURL()})`, back: `url(${back.toDataURL()})` };
+  g.fillStyle = "#050203";
+  g.beginPath();
+  g.arc(0, 0, R * 0.019, 0, Math.PI * 2);
+  g.fill();
+  return c;
+}
+/* anisotropic glint, per pixel: on groove crests, two opposed lobes along the half-vector (the
+   CSS rotates the layer to it). Tonally layered: a near-white hot core, a peach body, a broad
+   scarlet shoulder and a deep crimson tail, so the light reads the grooves across a wide sector
+   and the lacquer tints its own reflection. The flat bands between songs mirror the core as a
+   continuous line; the rim crest catches the lobes wider. */
+function glintLayer(px: number, amp: number, pitch: number) {
+  const c = discCanvas(px);
+  const g = c.getContext("2d")!;
+  const img = g.createImageData(px, px);
+  const d = img.data;
+  const R = px / 2;
+  const cols: [V3, number, number][] = [
+    [[255, 242, 230], 0.012, 1.0], // core
+    [[255, 158, 120], 0.034, 0.62], // body
+    [[226, 52, 38], 0.1, 0.3], // shoulder
+    [[128, 10, 24], 0.2, 0.16], // tail
+  ];
+  for (let y = 0; y < px; y++) {
+    const dy = y + 0.5 - R;
+    for (let x = 0; x < px; x++) {
+      const dx = x + 0.5 - R;
+      const r = Math.sqrt(dx * dx + dy * dy);
+      const f = r / R;
+      if (f < 0.48 || f > 0.985) continue;
+      let t = Math.atan2(dy, dx) / (2 * Math.PI);
+      t = t - Math.floor(t);
+      const dd = Math.min(t, Math.abs(t - 0.5), 1 - t); // turns from the nearest lobe
+      let band = 0;
+      for (const tk of TRACKS) band = Math.max(band, 1 - clamp((Math.abs(f - tk) * R - R * 0.0045) / 1.2, 0, 1));
+      const rim = f > 0.955 ? clamp(1 - Math.abs(f - 0.966) * R / (R * 0.012 + 0.8), 0, 1) : 0;
+      const u = r / pitch;
+      const crest = f <= 0.952 ? (0.5 + 0.5 * Math.cos(2 * Math.PI * u)) * (0.75 + 0.25 * hash1(Math.floor(u) + 9)) : 0;
+      const relief = Math.max(crest * (1 - band), band * 0.9, rim);
+      let A = 0;
+      let cr = 0;
+      let cg = 0;
+      let cb = 0;
+      for (const [rgb, w, k] of cols) {
+        const e = Math.exp(-(dd / w) * (dd / w)) * k * (band > 0.5 || rim > 0 ? (w > 0.05 ? 0.4 : 1) : 1);
+        A += e;
+        cr += rgb[0] * e;
+        cg += rgb[1] * e;
+        cb += rgb[2] * e;
+      }
+      if (A <= 0.002) continue;
+      const a = clamp(A * relief * amp, 0, 1);
+      const i = (y * px + x) * 4;
+      d[i] = cr / A;
+      d[i + 1] = cg / A;
+      d[i + 2] = cb / A;
+      d[i + 3] = Math.round(a * 255);
+    }
+  }
+  g.putImageData(img, 0, 0);
+  return c;
+}
+const SHADOW_PAL: Pal = { crest: [74, 9, 23], valley: "#31050f", land: "#4a0815", landHi: "#5a0a19", label: "#3a0611", labelEdge: "#1e020a", rimHi: "#6a0c1a", rimLo: "#2a030b", depth: "rgba(14,0,8,0.45)" };
+const LIT_PAL: Pal = { crest: [212, 44, 48], valley: "#94131f", land: "#c01b24", landHi: "#de3733", label: "#a8151e", labelEdge: "#4a050d", rimHi: "#f0644f", rimLo: "#7a0a12", depth: "rgba(40,0,6,0.35)" };
+async function toUrl(c: HTMLCanvasElement): Promise<string> {
+  const blob = await new Promise<Blob | null>((res) => c.toBlob(res));
+  return blob ? `url(${URL.createObjectURL(blob)})` : `url(${c.toDataURL()})`;
+}
+/* sizes 1, ½, ¼ of px; the groove pitch is a fixed few texture pixels so smaller sizes hold
+   fewer, never finer, grooves (and softer ones: their relief fades with the size) */
+const LEVEL_SCALE = [1, 0.5, 0.25];
+async function paintDisc(px: number): Promise<DiscPaint> {
+  const levels: DiscLevel[] = [];
+  for (let l = 0; l < LEVEL_SCALE.length; l++) {
+    const n = Math.max(64, Math.round(px * LEVEL_SCALE[l]));
+    const pitch = Math.max(3.2, n / 240);
+    const fade = [1, 0.8, 0.55][l];
+    const [base, lit, glint] = await Promise.all([
+      toUrl(discFace(n, SHADOW_PAL, 0.85 * fade, pitch)),
+      toUrl(discFace(n, LIT_PAL, 0.7 * fade, pitch)),
+      toUrl(glintLayer(n, fade, pitch)),
+    ]);
+    levels.push({ base, lit, glint });
+  }
+  return { levels, px };
 }
 
 /* The resonance chamber's back wall: a quadratic-residue diffuser (wells of prime-sequence
@@ -406,7 +467,6 @@ function paintWall(canvas: HTMLCanvasElement, S: number) {
   const well = (u * PX) / 33; // 11 wells per cycle, 3 cycles per period: larger, calmer
   const bands: [number, number][] = [
     [yOf(-3.6), yOf(-1.35)],
-    [yOf(1.35), yOf(3.0)],
   ];
   for (const [y0, y1] of bands) {
     for (let i = 0, x = 0; x < w - 0.5; i++, x += well) {
@@ -437,11 +497,12 @@ function paintWall(canvas: HTMLCanvasElement, S: number) {
   fadeTop.addColorStop(1, "rgba(6,7,8,0)");
   g.fillStyle = fadeTop;
   g.fillRect(0, 0, w, u * 1.4);
-  const fadeBot = g.createLinearGradient(0, h - u * 1.4, 0, h);
+  // the foot of the wall, where the floor begins: a little darker
+  const fadeBot = g.createLinearGradient(0, h - u * 0.5, 0, h);
   fadeBot.addColorStop(0, "rgba(6,7,8,0)");
   fadeBot.addColorStop(1, "#060708");
   g.fillStyle = fadeBot;
-  g.fillRect(0, h - u * 1.4, w, u * 1.4);
+  g.fillRect(0, h - u * 0.5, w, u * 0.5);
   // membrane band (MAT08): darker, absorbent, panel joints
   const m0 = yOf(-1.35);
   const m1 = yOf(1.35);
@@ -452,6 +513,33 @@ function paintWall(canvas: HTMLCanvasElement, S: number) {
     g.fillRect(Math.round(x), m0, 2, m1 - m0);
     g.fillStyle = "rgba(200,206,214,0.045)";
     g.fillRect(Math.round(x) + 2, m0, 1, m1 - m0);
+  }
+  /* the floor (H02.6.1): it meets the wall at FLOOR_Y. A dark contact line at the wall's foot,
+     a cool architectural edge, then polished dark stone that recedes into the penumbra. */
+  const fy = yOf(FLOOR_Y);
+  const fl = g.createLinearGradient(0, fy, 0, h);
+  fl.addColorStop(0, "#111317");
+  fl.addColorStop(0.04, "#0b0c0f");
+  fl.addColorStop(0.3, "#07080a");
+  fl.addColorStop(1, "#040506");
+  g.fillStyle = fl;
+  g.fillRect(0, fy, w, h - fy);
+  g.fillStyle = "rgba(0,0,0,0.7)";
+  g.fillRect(0, fy - 3, w, 3);
+  g.fillStyle = "rgba(170,180,192,0.3)";
+  g.fillRect(0, fy, w, 1);
+  const sh = g.createLinearGradient(0, fy, 0, fy + u * 0.35);
+  sh.addColorStop(0, "rgba(150,160,172,0.07)");
+  sh.addColorStop(1, "rgba(150,160,172,0)");
+  g.fillStyle = sh;
+  g.fillRect(0, fy + 1, w, u * 0.35);
+  // the membrane joints mirrored faintly in the polished floor
+  for (let x = 0; x < w; x += u * (PX / 3)) {
+    const rg = g.createLinearGradient(0, fy, 0, fy + u * 0.6);
+    rg.addColorStop(0, "rgba(200,206,214,0.05)");
+    rg.addColorStop(1, "rgba(200,206,214,0)");
+    g.fillStyle = rg;
+    g.fillRect(Math.round(x) + 2, fy, 1, u * 0.6);
   }
 }
 
@@ -494,6 +582,9 @@ export function createMemoryScene(opts: Options) {
   const panels = q("[data-panel]");
   const columns = q("[data-column]");
   const wallEl = one("[data-wall]");
+  const floorGlow = one("[data-floor-glow]");
+  const threads = q("[data-thread]");
+  const nodes = q("[data-node]");
   const wallCanvas = stage.querySelector<HTMLCanvasElement>("canvas[data-wall-canvas]");
   const fieldEl = one("[data-field]");
   const fichaEl = one("[data-ficha]");
@@ -517,7 +608,7 @@ export function createMemoryScene(opts: Options) {
   let lastState = "";
 
   // light field: a world point the light looks at, its radius (world units) and how dark the rest is
-  const glob = { rake: -1.3, rakeAmt: 0, back: 0.8, ficha: 0, head: 1, exposure: 0, fx: 0, fy: 0, fz: 0, fr: 2.4, fd: 0.9 };
+  const glob = { rake: -1.3, rakeAmt: 0, back: 0.8, ficha: 0, head: 1, coda: 0, thread: 0, exposure: 0, fx: 0, fy: 0, fz: 0, fr: 2.4, fd: 0.9 };
   const al: AlbumState[] = Array.from({ length: ALBUMS }, () => ({ ext: 0, orient: 0, flip: 0, rest: 0, lit: 0, spin: 0, rot: 0, glass: 0, recoil: 0 }));
   const view = { pos: [0, 0, 0] as V3, look: [0, 0, 0] as V3, ready: false };
   let shots: Shot[] = [];
@@ -607,7 +698,7 @@ export function createMemoryScene(opts: Options) {
     return dims.mobile ? { pos: [-3.2, -0.9, 5.6], look: [5.5, 0.15, -1.2] } : { pos: [-3.6, -0.75, 4.6], look: [6.5, 0.1, -1.4] };
   }
   function finalView(): View {
-    return dims.mobile ? { pos: [-7.0, -0.8, 3.5], look: [8.0, 0.3, -1.0] } : { pos: [-4.5, -0.6, 4.2], look: [6.5, 0.1, -1.0] };
+    return dims.mobile ? { pos: [-7.0, -1.4, 4.5], look: [10.0, 0.2, -1.4] } : { pos: [-4.2, -1.3, 8.8], look: [8.2, 0, -1.4] };
   }
   /* where the disc is once out of its sleeve (for the light to follow it) */
   function outPoint(k: number): V3 {
@@ -625,7 +716,7 @@ export function createMemoryScene(opts: Options) {
     const p0 = prologueView();
     v0 = p0;
     const s0 = st(0);
-    m.set(glob, { head: 1, ficha: 0, rake: -1.3, rakeAmt: 0, back: 0.85, exposure: 0, fx: s0.at[0] + 2, fy: 0, fz: -1, fr: 3.2, fd: 0.86 }, 0);
+    m.set(glob, { head: 1, coda: 0, thread: 0, ficha: 0, rake: -1.3, rakeAmt: 0, back: 0.85, exposure: 0, fx: s0.at[0] + 2, fy: 0, fz: -1, fr: 3.2, fd: 0.86 }, 0);
     // latency: the chamber surfaces from the dark; silhouettes and rims only
     m.to(glob, { exposure: 1, duration: 1.6, ease: "power2.out" }, 0.1);
     m.to(glob, { fx: s0.at[0], fy: s0.at[1], fz: s0.at[2], fr: 1.5, duration: 3.2, ease: "sine.inOut" }, 0.2);
@@ -694,22 +785,31 @@ export function createMemoryScene(opts: Options) {
       m.to(glob, { fx: cc[0], fy: cc[1], fz: cc[2], fr: 1.5, fd: 0.66, back: 0.55, duration: 1.2, ease: "power2.inOut" }, r4);
       shot(r4 - 0.05, 1.3, cv, "power3.inOut", [0, -0.08, 0.35]);
 
-      // R05 · contemplation: the text arrives line by line; the camera all but stops (a slow dolly)
+      // recognition: year and title arrive with the cover, as the glass settles (level 1). Label,
+      // catalogue and the note are for exploring: they show when the film is paused or held.
+      m.to(glob, { ficha: 1, duration: 0.6, ease: "power1.out" }, r4 + 0.75);
+
+      // R05 · contemplation: the camera all but stops (a slow dolly)
       const r5 = a + R.r05;
-      m.to(glob, { ficha: 1, duration: 1.0, ease: "none" }, r5);
       const dur = (k < ALBUMS - 1 ? A(k + 1) - 0.2 : A(ALBUMS) - 0.1) - (r5 + 0.1);
       shot(r5 + 0.1, dur, { pos: add(cv.pos, [k % 2 ? -0.1 : 0.1, 0.02, -0.14]), look: cv.look }, "sine.inOut");
     }
 
-    // finale: the archive complete, a deliberate wide frame, the chamber's light opens softly
+    /* finale · one trajectory. The four records come forward again and turn together; a thread
+       of light runs along the floor beneath them, 1998 → 2001, and on into the lit depth of the
+       chamber, where the story continues (the present). The camera aligns with that line so the
+       four compositions converge toward the same vanishing point, under one shared light. */
     const fv = finalView();
     const fa = A(ALBUMS);
     m.to(glob, { ficha: 0, duration: 0.35 }, fa - 0.45);
-    m.to(al[ALBUMS - 1], { rest: 1, lit: 0.6, spin: 3, duration: 1.5, ease: "power2.inOut" }, fa - 0.1);
-    for (let k = 0; k < ALBUMS - 1; k++) m.to(al[k], { lit: 0.6, duration: 1.4 }, fa + 0.2);
-    m.to(glob, { fx: 5.6, fy: 0, fz: -0.6, fr: 5.2, fd: 0.62, back: 0.7, duration: 2.0, ease: "power2.inOut" }, fa);
-    shot(fa - 0.15, FIN + 0.1, fv, "power2.inOut", [0, -0.2, 0.6]);
-    m.to(glob, { head: 1, duration: 0.8 }, fa + 1.2);
+    for (let k = 0; k < ALBUMS; k++) {
+      m.to(al[k], { rest: 0, lit: 0.85, duration: 1.4, ease: "power2.inOut" }, fa - 0.05 + k * 0.08);
+      m.to(al[k], { spin: 10, duration: 1.0, ease: "power1.inOut" }, fa);
+    }
+    m.to(glob, { thread: 1, duration: 1.9, ease: "power1.inOut" }, fa + 0.05);
+    m.to(glob, { fx: 9.2, fy: 0.05, fz: -0.9, fr: 8.2, fd: 0.5, back: 0.75, duration: 2.1, ease: "power2.inOut" }, fa);
+    shot(fa - 0.15, FIN + 0.1, fv, "power2.inOut", [0, -0.25, 1.6]);
+    m.to(glob, { head: 1, coda: 1, duration: 0.8 }, fa + 1.2);
     m.set({}, {}, END);
     resolveShots();
     master = m;
@@ -720,6 +820,16 @@ export function createMemoryScene(opts: Options) {
 
   let discPaint: DiscPaint | null = null;
   let paintedPx = 0;
+  let painting = 0;
+  const discLevel: number[] = Array.from({ length: ALBUMS }, () => -1);
+  function wearLevel(k: number, l: number) {
+    if (!discPaint || discLevel[k] === l) return;
+    discLevel[k] = l;
+    const lv = discPaint.levels[l];
+    put(discs[k], "--ib", lv.base);
+    put(discs[k], "--il", lv.lit);
+    put(discs[k], "--ig", lv.glint);
+  }
   function setVars() {
     const S = dims.S;
     stage.style.setProperty("--S", `${S}px`);
@@ -728,16 +838,19 @@ export function createMemoryScene(opts: Options) {
     q("[data-fiber]").forEach((el) => {
       if (!el.style.backgroundImage) el.style.backgroundImage = fiber;
     });
-    // the disc's lacquer, painted once at the size it is seen up close
-    const px = Math.round(S * 0.97 * dims.dpr * 1.1);
-    if (!discPaint || Math.abs(px - paintedPx) > 40) {
-      discPaint = paintDisc(px);
+    // the disc's lacquer, painted once at the size it is seen up close (three sizes)
+    const px = Math.min(1400, Math.round(S * 0.97 * dims.dpr));
+    if (Math.abs(px - paintedPx) > 40) {
       paintedPx = px;
-      const dp = discPaint;
-      q("[data-dbase]").forEach((el) => (el.style.backgroundImage = dp.base));
-      q("[data-dlit]").forEach((el) => (el.style.backgroundImage = dp.lit));
-      q("[data-dglint]").forEach((el) => (el.style.backgroundImage = dp.glint));
-      q("[data-dback]").forEach((el) => (el.style.backgroundImage = dp.back));
+      const job = ++painting;
+      void paintDisc(px).then((dp) => {
+        if (job !== painting) return;
+        const old = discPaint;
+        discPaint = dp;
+        discLevel.fill(-1);
+        if (old) setTimeout(() => old.levels.forEach((l) => [l.base, l.lit, l.glint].forEach((u) => URL.revokeObjectURL(u.slice(4, -1)))), 2000);
+        render(0);
+      });
     }
     if (wallCanvas) paintWall(wallCanvas, S);
     if (wallEl) {
@@ -757,9 +870,10 @@ export function createMemoryScene(opts: Options) {
     COLUMNS.forEach((c, i) => {
       const el = columns[i];
       if (!el) return;
+      const h = FLOOR_Y + 3.8;
       el.style.width = `${c.w * S}px`;
-      el.style.height = `${7.6 * S}px`;
-      el.style.margin = `${-3.8 * S}px 0 0 ${(-c.w * S) / 2}px`;
+      el.style.height = `${h * S}px`;
+      el.style.margin = `${(-h * S) / 2}px 0 0 ${(-c.w * S) / 2}px`;
     });
     pools.forEach((el, k) => {
       if (!el) return;
@@ -930,28 +1044,76 @@ export function createMemoryScene(opts: Options) {
     }
     put(world, "transform", `translateZ(${d.P.toFixed(1)}px) rotateX(${pitch.toFixed(3)}deg) rotateY(${yaw.toFixed(3)}deg) translate3d(${(-pos[0] * S).toFixed(1)}px,${(-pos[1] * S).toFixed(1)}px,${(-pos[2] * S).toFixed(1)}px)`);
 
-    // 2.5D planes: each one placed where the camera sees its centre, at its depth's scale
+    // the light field's centre and radius on screen (the story's light)
+    const fp = project([glob.fx, glob.fy, glob.fz], pos, yaw, pitch);
+    const fr = glob.fr * S * fp.k;
+    const fcx = fp.x - fr * 0.12;
+    const fcy = fp.y - fr * 0.1;
+    if (fieldEl) {
+      // lean the pool toward the key light (upper left), as a real spot would fall
+      const far = Math.hypot(Math.abs(fcx) + d.W / 2, Math.abs(fcy) + d.H / 2);
+      const sc = Math.max(fr / (0.11 * 256), (far / 256) * 1.04);
+      put(fieldEl, "transform", `translate(${fcx.toFixed(1)}px,${fcy.toFixed(1)}px) scale(${sc.toFixed(3)})`);
+      put(fieldEl, "opacity", (glob.fd * (reduced ? 0.7 : 1)).toFixed(3));
+    }
+
+    /* 2.5D planes: each one placed where the camera sees its centre, at its depth's scale.
+       Depth through light (H02.6.1): each plane is grazed from the side that faces the story's
+       light (membrane slats and column edges read only there, as far as the field's penumbra
+       lets them); the further a plane is from the camera, the deeper its penumbra. */
+    const q20 = (v: number) => (Math.round(clamp(v, 0, 1) * 20) / 20).toFixed(2);
     const plane = (el: HTMLElement | undefined, c: V3) => {
       if (!el) return;
       const pr = project(c, pos, yaw, pitch);
       const off = pr.k <= 0 || pr.k > 8 || Math.abs(pr.x) > d.W * 2;
       put(el, "visibility", off ? "hidden" : "visible");
-      if (!off) put(el, "transform", `translate(${pr.x.toFixed(1)}px,${pr.y.toFixed(1)}px) scale(${pr.k.toFixed(4)})`);
+      if (off) return;
+      put(el, "transform", `translate(${pr.x.toFixed(1)}px,${pr.y.toFixed(1)}px) scale(${pr.k.toFixed(4)})`);
+      put(el, "opacity", (1 - 0.6 * Number(q20((Math.hypot(c[0] - pos[0], c[2] - pos[2]) - 5) / 9))).toFixed(2));
+      put(el, "data-lt", fcx < pr.x ? "l" : "r");
     };
     PANELS.forEach((p, i) => plane(panels[i], [p.x, (p.y0 + p.y1) / 2, p.z]));
-    COLUMNS.forEach((c, i) => plane(columns[i], [c.x, 0, c.z]));
+    COLUMNS.forEach((c, i) => plane(columns[i], [c.x, (FLOOR_Y - 3.8) / 2, c.z]));
 
-    // the light field: a soft spot projected from the scene; outside it, selective penumbra
-    if (fieldEl) {
-      const fp = project([glob.fx, glob.fy, glob.fz], pos, yaw, pitch);
-      // lean the pool toward the key light (upper left), as a real spot would fall
-      const r = glob.fr * S * fp.k;
-      const cx = fp.x - r * 0.12;
-      const cy = fp.y - r * 0.1;
-      const far = Math.hypot(Math.abs(cx) + d.W / 2, Math.abs(cy) + d.H / 2);
-      const sc = Math.max(r / (0.11 * 256), (far / 256) * 1.04);
-      put(fieldEl, "transform", `translate(${cx.toFixed(1)}px,${cy.toFixed(1)}px) scale(${sc.toFixed(3)})`);
-      put(fieldEl, "opacity", (glob.fd * (reduced ? 0.7 : 1)).toFixed(3));
+    // the floor (painted with the wall, its edge at the wall's foot) mirrors the story's light
+    if (floorGlow && wallEl) {
+      const dw = Math.max(1, (pos[2] - WALL_Z) / Math.max(0.35, -f[2]));
+      const footY = (d.D / dw) * (FLOOR_Y - (pos[1] + f[1] * dw)) * S;
+      // in the finale the floor's light belongs to the present, where the thread leads
+      const tw = smooth(clamp(glob.thread, 0, 1));
+      const g = project([lerp(glob.fx, PRESENT[0], tw), FLOOR_Y, lerp(glob.fz, PRESENT[2], tw)], pos, yaw, pitch);
+      const gs = clamp(lerp(glob.fr * fp.k * 0.55, 1.6 * g.k, tw), 0.25, 2.4);
+      put(floorGlow, "transform", `translate(${g.x.toFixed(1)}px,${footY.toFixed(1)}px) scale(${gs.toFixed(3)},${(gs * 1.2).toFixed(3)})`);
+      put(floorGlow, "opacity", q20(Math.max((1.1 - glob.fd) * 1.6, tw) * glob.exposure));
+    }
+
+    // the thread of the finale: segments on the floor from station to station, then to the present
+    if (threads.length) {
+      const pts: V3[] = [...Array.from({ length: ALBUMS }, (_, k) => {
+        const c = compCenter(k);
+        return [c[0], FLOOR_Y, c[2] + 0.15] as V3;
+      }), [PRESENT[0], FLOOR_Y, PRESENT[2]]];
+      const n = pts.length - 1;
+      const shown = glob.thread > 0.001;
+      threads.forEach((el, i) => {
+        const pr = clamp(glob.thread * n - i, 0, 1);
+        if (!shown || pr <= 0 || i >= n) return put(el, "visibility", "hidden");
+        const A0 = project(pts[i], pos, yaw, pitch);
+        const B0 = project(pts[i + 1], pos, yaw, pitch);
+        const len = Math.hypot(B0.x - A0.x, B0.y - A0.y);
+        const ang = Math.atan2(B0.y - A0.y, B0.x - A0.x) / DEG;
+        const th = clamp((A0.k + B0.k) / 2, 0.3, 3);
+        put(el, "visibility", "visible");
+        put(el, "transform", `translate(${A0.x.toFixed(1)}px,${A0.y.toFixed(1)}px) rotate(${ang.toFixed(2)}deg) scale(${((len * pr) / 100).toFixed(3)},${th.toFixed(3)})`);
+      });
+      nodes.forEach((el, i) => {
+        const on = clamp(glob.thread * n - i + 0.25, 0, 1);
+        if (!shown || on <= 0) return put(el, "visibility", "hidden");
+        const P0 = project(pts[i], pos, yaw, pitch);
+        put(el, "visibility", "visible");
+        put(el, "transform", `translate(${P0.x.toFixed(1)}px,${P0.y.toFixed(1)}px) scale(${clamp(P0.k, 0.3, 3).toFixed(3)})`);
+        put(el, "opacity", on.toFixed(2));
+      });
     }
 
     const lowQ = quality >= 2;
@@ -966,6 +1128,16 @@ export function createMemoryScene(opts: Options) {
       put(jEl, "transform", `translate3d(${(jp.x * S).toFixed(1)}px,${(jp.y * S).toFixed(1)}px,${(jp.z * S).toFixed(1)}px) rotateY(${jp.ry.toFixed(2)}deg) rotateX(${jp.rx.toFixed(2)}deg) rotateZ(${jp.rz.toFixed(2)}deg)`);
       put(dEl, "transform", `translate3d(${(dp.x * S).toFixed(1)}px,${(dp.y * S).toFixed(1)}px,${(dp.z * S).toFixed(1)}px) rotateY(${dp.ry.toFixed(2)}deg) rotateX(${dp.rx.toFixed(2)}deg) rotateZ(${dp.rz.toFixed(2)}deg)`);
       put(dEl, "--spin", `${x.rot.toFixed(2)}deg`);
+      // wear the painted size nearest to the size on screen (with a little hysteresis)
+      if (discPaint) {
+        const pr = project([dp.x, dp.y, dp.z], pos, yaw, pitch);
+        const ratio = (0.97 * S * pr.k * d.dpr) / discPaint.px;
+        const T = [0.75, 0.375];
+        let l = discLevel[k] < 0 ? (ratio > T[0] ? 0 : ratio > T[1] ? 1 : 2) : discLevel[k];
+        while (l < 2 && ratio < T[l] * 0.95) l++;
+        while (l > 0 && ratio > T[l - 1] * 1.05) l--;
+        wearLevel(k, l);
+      }
 
       const near = k === active || x.lit > 0.5;
       const dim = 0.5 * x.rest + (1 - glob.exposure) * 0.6;
@@ -1049,6 +1221,7 @@ export function createMemoryScene(opts: Options) {
     put(fichaEl, "--fp", glob.ficha.toFixed(3));
     put(fichaEl, "visibility", glob.ficha > 0.01 ? "visible" : "hidden");
     put(headEl, "--head", glob.head.toFixed(2));
+    put(headEl, "--coda", glob.coda.toFixed(2));
     const prog = ph.phase === "inicio" ? 0 : ph.phase === "final" ? 1 : clamp((time - A(ph.album)) / ALB, 0, 1);
     put(indexEl, "--prog", prog.toFixed(3));
     report();

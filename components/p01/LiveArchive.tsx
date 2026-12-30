@@ -151,11 +151,19 @@ export default function LiveArchive() {
         </div>
         {/* the chamber in planes (2.5D): membrane panels, then graphite columns, nearer */}
         <div className={styles.planes} aria-hidden="true">
+          <span className={styles.floorGlow} data-floor-glow="" />
           {PANELS.map((p) => (
             <div key={`panel-${p.x}`} className={styles.panel} data-panel="" />
           ))}
           {COLUMNS.map((c) => (
             <div key={`col-${c.x}`} className={styles.column} data-column="" />
+          ))}
+          {/* the finale's thread: one trajectory on the floor, 1998 → 2001 → the present */}
+          {Array.from({ length: ALBUMS }, (_, i) => (
+            <span key={`thread-${i}`} className={`${styles.thread} ${i === ALBUMS - 1 ? styles.threadOn : ""}`} data-thread="" />
+          ))}
+          {Array.from({ length: ALBUMS }, (_, i) => (
+            <span key={`node-${i}`} className={styles.node} data-node="" />
           ))}
         </div>
         <div className={styles.viewport} aria-hidden="true">
@@ -247,15 +255,16 @@ export default function LiveArchive() {
           <p className={styles.kicker}>El archivo vivo · 1998 — 2001</p>
           <h2 id="archive-title">La memoria que suena.</h2>
           <p className={styles.intro}>Cuatro discos, en orden. La historia vuelve a girar.</p>
+          <p className={styles.coda}>Cuatro discos, una misma historia. Sigue sonando hoy.</p>
         </div>
 
         <article className={styles.ficha} data-ficha="" data-side={state.album % 2 ? "r" : "l"} aria-labelledby="ficha-title" aria-hidden={!showCard}>
-          <p className={styles.meta}>
+          <p className={`${styles.meta} ${styles.l2}`}>
             <span>{String(state.album + 1).padStart(2, "0")} / 04</span> Archivo Torera
           </p>
           <span className={styles.recordYear}>{entry.year}</span>
           <h3 id="ficha-title">{entry.title}</h3>
-          <dl>
+          <dl className={styles.l2}>
             <div>
               <dt>Sello</dt>
               <dd>{entry.label}</dd>
@@ -267,7 +276,7 @@ export default function LiveArchive() {
               </div>
             )}
           </dl>
-          <p className={styles.source}>Portada original del archivo. El disco rojo es una pieza escultórica de Torera, no una edición histórica.</p>
+          <p className={`${styles.source} ${styles.l2}`}>Portada original del archivo. El disco rojo es una pieza escultórica de Torera, no una edición histórica.</p>
         </article>
 
         <div className={styles.dock}>
@@ -289,7 +298,15 @@ export default function LiveArchive() {
             {mode === "motion" && (
               <>
                 <p className={styles.status} aria-hidden="true">
-                  {state.ended ? "Archivo completo. Elige un año para volver a verlo." : !state.started ? "Comienza al llegar." : state.playing ? "" : "En pausa."}
+                  {state.ended
+                    ? "Archivo completo. Elige un año para volver a verlo."
+                    : !state.started
+                      ? "Comienza al llegar."
+                      : state.playing
+                        ? state.phase === "r05"
+                          ? "Pausa para ver sello y catálogo."
+                          : ""
+                        : "En pausa."}
                 </p>
                 <button type="button" className={styles.control} onClick={onControl} data-state={state.ended ? "end" : state.playing ? "play" : "pause"}>
                   <span className={styles.controlIcon} aria-hidden="true" />
