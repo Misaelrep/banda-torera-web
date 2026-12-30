@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import Image from "next/image";
 import { archive } from "@/lib/archivo";
-import { ALBUMS, AMBIENT_COUNT, FINS, createMemoryScene, type MemoryScene, type SceneState } from "./archive/memoryScene";
+import { ALBUMS, AMBIENT_COUNT, COLUMNS, PANELS, createMemoryScene, type MemoryScene, type SceneState } from "./archive/memoryScene";
 import styles from "./liveArchive.module.css";
 
 const phaseNames: Record<SceneState["phase"], string> = {
@@ -52,7 +52,7 @@ function Engraving({ id, year, tone }: { id: string; year: string; tone: "hi" | 
   );
 }
 
-/* H02.5 · La memoria vuelve a girar — una película autónoma: el scroll la inicia,
+/* H02.6 · Dirección cinematográfica — una película autónoma de 40 s: el scroll la inicia,
    el visitante puede pausar, elegir un año o irse cuando quiera. */
 export default function LiveArchive() {
   const [state, setState] = useState<SceneState>({ phase: "inicio", album: 0, playing: false, ended: false, started: false, held: false });
@@ -149,12 +149,17 @@ export default function LiveArchive() {
         <div className={styles.wall} data-wall="" aria-hidden="true">
           <canvas className={styles.wallCanvas} data-wall-canvas="" />
         </div>
+        {/* the chamber in planes (2.5D): membrane panels, then graphite columns, nearer */}
+        <div className={styles.planes} aria-hidden="true">
+          {PANELS.map((p) => (
+            <div key={`panel-${p.x}`} className={styles.panel} data-panel="" />
+          ))}
+          {COLUMNS.map((c) => (
+            <div key={`col-${c.x}`} className={styles.column} data-column="" />
+          ))}
+        </div>
         <div className={styles.viewport} aria-hidden="true">
           <div className={styles.world} ref={worldRef}>
-            {/* acoustic fins standing off the wall, light pools, shadows */}
-            {FINS.map((f) => (
-              <div key={`fin-${f.x}`} className={styles.fin} data-fin="" />
-            ))}
             {archive.map((a, k) => (
               <div key={`pool-${a.year}`} className={styles.pool} data-pool={k} />
             ))}
@@ -171,34 +176,31 @@ export default function LiveArchive() {
                 </span>
               </div>
             ))}
-            {archive.map((a, k) => (
-              <div key={`ledge-${a.year}`} className={styles.ledge} data-ledge={k}>
-                <span className={styles.ledgeTop} />
-                <span className={styles.ledgeFront}>
-                  <span className={styles.ledgeGlint} />
-                </span>
-              </div>
-            ))}
 
             {archive.slice(0, ALBUMS).map((album, k) => {
               const size = album.year === "2000" ? 640 : 1200;
               return (
                 <div key={album.year} className={styles.pair}>
-                  {/* the red disc: B side, rim, A side with grooves, glint, engraving */}
+                  {/* the red disc: B side, thickness, A side in two lacquers, glint, engraving */}
                   <div className={styles.disc} data-disc={k}>
-                    <span className={styles.dBack}>
+                    <span className={styles.dBack} data-dback="">
+                      <span className={styles.dLit} data-dlit="" />
                       <span className={styles.mouthB} />
                       <span className={styles.shade} />
                     </span>
+                    <span className={`${styles.dSlice} ${styles.dS1}`} />
                     <span className={styles.dCore} />
-                    <span className={styles.dFront}>
-                      <span className={styles.glint} />
+                    <span className={`${styles.dSlice} ${styles.dS2}`} />
+                    <span className={styles.dFront} data-dbase="">
+                      <span className={styles.dLit} data-dlit="" />
+                      <span className={styles.glint} data-dglint="" />
                       <span className={styles.sheenD} />
                       <span className={styles.spinner}>
                         <Engraving id={`etch-${album.year}`} year={album.year} tone="hi" />
                         <Engraving id={`etch-${album.year}`} year={album.year} tone="lo" />
                       </span>
                       <span className={styles.rake} />
+                      <span className={styles.coverShadow} />
                       <span className={styles.mouth} />
                       <span className={styles.shade} />
                     </span>
@@ -221,6 +223,8 @@ export default function LiveArchive() {
                     <Edges />
                     <span className={styles.glass}>
                       <span className={styles.glassFace} />
+                      <span className={`${styles.pin} ${styles.pinA}`} />
+                      <span className={`${styles.pin} ${styles.pinB}`} />
                       <span className={`${styles.gEdge} ${styles.gT}`} />
                       <span className={`${styles.gEdge} ${styles.gB}`} />
                       <span className={`${styles.gEdge} ${styles.gL}`} />
@@ -232,6 +236,8 @@ export default function LiveArchive() {
             })}
           </div>
         </div>
+        {/* the light field: one soft spot projected from the scene, penumbra around it */}
+        <div className={styles.field} data-field="" aria-hidden="true" />
         <div className={styles.exposure} aria-hidden="true" />
         <div className={styles.scrimTop} aria-hidden="true" />
         <div className={styles.scrimBottom} aria-hidden="true" />
@@ -243,8 +249,10 @@ export default function LiveArchive() {
           <p className={styles.intro}>Cuatro discos, en orden. La historia vuelve a girar.</p>
         </div>
 
-        <article className={styles.ficha} data-ficha="" aria-labelledby="ficha-title" aria-hidden={!showCard}>
-          <p className={styles.meta}>Ficha del disco</p>
+        <article className={styles.ficha} data-ficha="" data-side={state.album % 2 ? "r" : "l"} aria-labelledby="ficha-title" aria-hidden={!showCard}>
+          <p className={styles.meta}>
+            <span>{String(state.album + 1).padStart(2, "0")} / 04</span> Archivo Torera
+          </p>
           <span className={styles.recordYear}>{entry.year}</span>
           <h3 id="ficha-title">{entry.title}</h3>
           <dl>

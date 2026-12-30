@@ -1,10 +1,8 @@
-/* H02.5 · La memoria vuelve a girar.
-   Una cámara de resonancia (MAT08 + geometría acústica en grafito) donde cuatro discos rojos
-   escultóricos salen de sus fundas de archivo (MAT05), giran hacia el visitante, muestran su
-   inscripción grabada y ceden el primer plano a la portada original, protegida por cristal
-   (MAT07) sobre una repisa de esmalte (MAT06).
-   Luz: clave direccional neutra (L01), rasante en R02–R03 (L02), contraluz (L04 controlada),
-   museográfica neutra sobre las portadas (L05). El rojo queda para el disco y el esmalte. */
+/* H02.6 · Dirección cinematográfica y materialidad escultórica.
+   La cámara de resonancia en planos (pared difusora lejana, paneles de membrana, columnas de
+   grafito), un campo de luz que narra (latencia, descubrimiento, revelación), el disco rojo en
+   dos lacas pintadas una vez (sombra y luz) con brillo anisótropo, la portada original bajo un
+   cristal óptico que también abraza el disco, y una ficha editorial sin caja. */
 
 .archive {
   --ivory: #efe7d8;
@@ -63,24 +61,39 @@
   width: 100%;
   height: 100%;
 }
-/* acoustic fins: graphite blades standing off the wall; their front edge catches the key light */
-.fin {
-  position: absolute;
-  left: 0;
-  top: 0;
-  transform-origin: 0 0;
-  backface-visibility: visible;
-  background:
-    linear-gradient(90deg, #5b616b 0 1px, #23262b 1px 3px, #16181b 3px, #0e0f11 70%, #0b0c0d),
-    #111214;
-  will-change: transform;
-}
-.fin::after {
-  /* top and bottom of the blade fall into penumbra (painted, not masked) */
-  content: "";
+.planes {
   position: absolute;
   inset: 0;
-  background: linear-gradient(#08090b 0, transparent 22% 72%, #08090b 100%);
+  pointer-events: none;
+}
+/* membrane panels (MAT08) standing off the diffuser: tensioned fabric in a thin frame, lit from
+   the upper left; they separate the chamber into planes without competing with the records */
+.panel {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  visibility: hidden;
+  background:
+    linear-gradient(#060708 0, transparent 22% 64%, #050607 100%),
+    linear-gradient(96deg, #ffffff08, transparent 30%),
+    repeating-linear-gradient(90deg, #0d0e11 0 calc(var(--S) * 0.05), #08090b calc(var(--S) * 0.05) calc(var(--S) * 0.06)),
+    #0b0c0e;
+  box-shadow:
+    inset 0 1px 0 #3a3e46,
+    inset 1px 0 0 #2a2d33,
+    0 0 0 1px #040405;
+  will-change: transform;
+}
+/* graphite columns between the stations: near, dark, one lit edge toward the key light */
+.column {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  visibility: hidden;
+  background:
+    linear-gradient(#050607 0, transparent 26% 66%, #040505 100%),
+    linear-gradient(90deg, #4b5059 0 1px, #1a1c20 1px 5%, #0d0e10 40%, #08090a);
+  will-change: transform;
 }
 
 /* L05 on the wall: a neutral museum light behind each composition */
@@ -181,6 +194,7 @@
 /* archive paper: warm ivory, not yellowed; matte; the fibre reads only when the light grazes */
 .back {
   transform: rotateY(180deg) translateZ(calc(var(--t) / 2));
+  box-shadow: inset 0 2px 0 rgb(236 240 246 / calc(var(--rim, 0) * 0.55)), inset 2px 0 0 rgb(236 240 246 / calc(var(--rim, 0) * 0.3));
   background: radial-gradient(130% 100% at 20% 12%, #f1ebdf 0, #e6ddcd 50%, #d3c8b5 100%);
 }
 .fiber {
@@ -244,12 +258,15 @@
 .glass {
   position: absolute;
   display: none;
-  inset: -5.5% -5.5% -1.5%;
-  transform: translateZ(calc(var(--S) * 0.075));
+  inset: -6% -6% -6% -6%;
+  transform: translateZ(calc(var(--S) * 0.085));
   transform-style: preserve-3d;
   pointer-events: none;
-  --gt: calc(var(--S) * 0.034);
+  --gt: calc(var(--S) * 0.05);
 }
+/* the slab extends past the cover toward the disc: disc and cover read through one body */
+.jacket[data-side="l"] > .glass { right: -34%; }
+.jacket[data-side="r"] > .glass { left: -34%; }
 .jacket[data-glazed] > .glass { display: block; }
 .glassFace,
 .gEdge {
@@ -260,10 +277,13 @@
 .glassFace {
   inset: 0;
   overflow: hidden;
+  /* optical glass: a faint green-grey body, a bright polished arris, a darker inner edge */
+  background: linear-gradient(120deg, #c9dcd80d, #9fb8b316 60%, #7f9a9420);
   box-shadow:
-    inset 1px 1px 0 #ffffffd0,
-    inset -1px -1px 0 #8da09d90,
-    inset 0 0 0 3px #e6f2ef12;
+    inset 1px 1px 0 #ffffffd8,
+    inset -1px -1px 0 #9fb8b3a0,
+    inset 0 0 0 calc(var(--gt) * 0.35) #a8c4be14,
+    inset 0 0 calc(var(--gt) * 1.2) #b5d1cb22;
 }
 /* one precise reflection that slides with the viewing angle; never over the art's centre */
 .glassFace::before {
@@ -281,8 +301,8 @@
   height: var(--gt);
   margin-top: calc(var(--gt) / -2);
 }
-.gT { top: 0; transform: rotateX(90deg); background: linear-gradient(90deg, #d5e3e0, #fbffff 40%, #a3b7b3); }
-.gB { top: 100%; transform: rotateX(90deg); background: linear-gradient(90deg, #6c7f7b, #9cb0ab 55%, #53605d); }
+.gT { top: 0; transform: rotateX(90deg); background: linear-gradient(90deg, #8fb3ab, #e9fffb 40%, #6f9890); }
+.gB { top: 100%; transform: rotateX(90deg); background: linear-gradient(90deg, #2f4a44, #5f8a81 55%, #23332f); }
 .gL,
 .gR {
   top: 0;
@@ -290,8 +310,21 @@
   width: var(--gt);
   margin-left: calc(var(--gt) / -2);
 }
-.gL { left: 0; transform: rotateY(90deg); background: linear-gradient(#f5fcfb, #bdcfcb 60%, #7d918c); }
-.gR { left: 100%; transform: rotateY(90deg); background: linear-gradient(#a9bdb8, #6c7f7b 60%, #4d5a57); }
+.gL { left: 0; transform: rotateY(90deg); background: linear-gradient(#d9fff7, #86ada5 60%, #3d5e57); }
+.gR { left: 100%; transform: rotateY(90deg); background: linear-gradient(#7fa69e, #4b6f68 60%, #29403b); }
+/* MAT06 · red enamel standoffs: the only red outside the disc, two caps holding the glass */
+.pin {
+  position: absolute;
+  top: 3.2%;
+  width: calc(var(--S) * 0.036);
+  height: calc(var(--S) * 0.036);
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 30%, #ffd2c6 0 9%, #e0473b 22%, #a51a1c 58%, #4a0608 100%);
+  box-shadow: 0 1px 2px #000a;
+  opacity: var(--glass);
+}
+.pinA { left: 2.6%; }
+.pinB { right: 2.6%; }
 
 /* ---------- the red disc (sculptural, Torera) ----------
    Deep red with fine concentric grooves and track bands; a smooth land carries the engraving;
@@ -307,7 +340,7 @@
   transform-style: preserve-3d;
   will-change: transform;
   visibility: hidden;
-  --td: calc(var(--S) * 0.013);
+  --td: calc(var(--S) * 0.022);
   --shade: 0.4;
   --spec: 0;
   --etch: 0.4;
@@ -316,79 +349,77 @@
 .disc[data-show] { visibility: visible; }
 .dFront,
 .dBack,
-.dCore {
+.dCore,
+.dSlice {
   position: absolute;
   inset: 0;
   border-radius: 50%;
   overflow: hidden;
 }
-.dCore {
-  background: #2a0306;
-  box-shadow: inset 0 0 0 1px #6d0c12;
+/* thickness: the core and two slices are a stack of rims; drawn only at an angle */
+.dCore,
+.dSlice {
+  background: radial-gradient(circle, transparent 0 95.5%, #4a0610 96%, #8c1620 98%, #3a0309 100%);
+  display: none;
 }
+.disc[data-edge] > .dCore,
+.disc[data-edge] > .dSlice { display: block; }
+.dS1 { transform: translateZ(calc(var(--td) * -0.25)); }
+.dS2 { transform: translateZ(calc(var(--td) * 0.25)); }
 .dFront,
 .dBack {
   backface-visibility: hidden;
-  background:
-    /* rim: a polished bevel, slightly lighter, then the outer lip */
-    radial-gradient(circle, transparent 0 95.6%, #b0242b 96.2%, #6a070d 97.8%, #3a0307 99.4%),
-    /* track bands: smooth gaps between songs */
-    radial-gradient(circle, transparent 0 62%, #a01a22 62.4% 63%, transparent 63.4% 74%, #a01a22 74.4% 75%, transparent 75.4% 86%, #9d1820 86.4% 87%, transparent 87.4%),
-    /* depth of the lacquer: deeper toward the rim, warmer by the land */
-    radial-gradient(circle, transparent 0 48%, #00000000 52%, #1a000428 80%, #1a000450 95%),
-    /* concentric grooves: crest, flank, valley */
-    repeating-radial-gradient(circle, #570610 0 0.7px, #93131c 1px 1.35px, #6c0911 1.7px 2.4px),
-    #730a12;
+  background-color: #2a0410;
+  background-size: 100% 100%;
 }
 .dFront {
   transform: translateZ(calc(var(--td) / 2));
   /* contraluz: the upper edge catches the back light */
-  box-shadow: inset 0 2px 1px -1px rgb(255 214 204 / calc(var(--rim, 0) * 0.85));
+  box-shadow: inset 0 2px 1px -1px rgb(255 196 184 / calc(var(--rim, 0) * 0.9));
 }
-.dBack {
-  transform: rotateY(180deg) translateZ(calc(var(--td) / 2));
-  background:
-    radial-gradient(circle, #050304 0 1.7%, #5d0a0f 2% 32.6%, #3a0408 33% 33.6%, transparent 34%),
-    radial-gradient(circle, transparent 0 95.6%, #9a1e25 96.2%, #5a060b 97.8%, #300206 99.4%),
-    repeating-radial-gradient(circle, #5e080d 0 0.8px, #760e15 1px 1.5px, #64080d 1.7px 2.3px),
-    #6a0a10;
+.dBack { transform: rotateY(180deg) translateZ(calc(var(--td) / 2)); }
+/* the lit lacquer: same disc, scarlet; the light is a cross-fade, never a grey veil */
+.dLit {
+  position: absolute;
+  inset: 0;
+  background-size: 100% 100%;
+  opacity: var(--lit, 0);
+  will-change: opacity;
 }
 .dFront .shade,
-.dBack .shade { background: #120204; border-radius: 50%; }
-/* anisotropic groove glint: a bow-tie that turns with the light, only on the grooves */
+.dBack .shade { background: #0e0106; border-radius: 50%; }
+/* anisotropic groove glint: fine crest lines in two lobes along the half-vector */
 .glint {
   position: absolute;
   inset: 0;
   display: none;
   border-radius: 50%;
-  background: conic-gradient(
-    from 0deg,
-    transparent 0 12deg,
-    #ffd6cf20 22deg,
-    #fff0ec55 29deg,
-    #ffd6cf20 36deg,
-    transparent 46deg 192deg,
-    #ffd6cf1c 202deg,
-    #fff0ec48 209deg,
-    #ffd6cf1c 216deg,
-    transparent 226deg
-  );
+  background-size: 100% 100%;
   transform: rotate(var(--ha, 0deg));
   opacity: var(--spec);
   will-change: transform, opacity;
 }
 .disc[data-lit] .glint { display: block; }
-/* broad lacquer reflection: the key light mirrored in the surface, sliding with the view */
+/* broad lacquer reflection: the key mirrored in the surface, tinted by the red beneath */
 .sheenD {
   position: absolute;
   inset: -40%;
   display: none;
-  background: radial-gradient(16% 12% at 50% 50%, #ffe9e42a, #ffd2c80c 50%, transparent 72%);
+  background: radial-gradient(14% 11% at 50% 50%, #ffd8cc30, #ff6a5212 50%, transparent 72%);
   transform: translate(var(--hx, 0%), var(--hy, 0%));
   opacity: var(--gloss, 0);
   will-change: transform, opacity;
 }
 .disc[data-lit] .sheenD { display: block; }
+/* the cover's shadow across the disc once they share the glass (key from the upper left) */
+.coverShadow {
+  position: absolute;
+  inset: 0;
+  opacity: var(--cs, 0);
+  pointer-events: none;
+}
+.disc[data-side="l"] .coverShadow { background: linear-gradient(100deg, #0a0104e0 0, #0a010488 18%, #0a010420 36%, transparent 50%); }
+.disc[data-side="r"] .coverShadow { background: linear-gradient(260deg, #0a0104e0 0, #0a010488 18%, #0a010420 36%, transparent 50%); }
 /* label and land turn with the disc (the grooves are symmetric and need not) */
 .spinner {
   position: absolute;
@@ -396,13 +427,6 @@
   border-radius: 50%;
   transform: rotate(var(--spin));
   will-change: transform;
-  background:
-    /* spindle hole */
-    radial-gradient(circle, #040304 0 1.7%, #2a0306 2% 2.3%, transparent 2.6%),
-    /* label: bead-blasted matte red, slightly deeper */
-    radial-gradient(circle, #7e0c13 0 30%, #6a0910 31.5%, #3a0407 32.5% 33%, transparent 33.3%),
-    /* land: smooth, a polished band that carries the engraving */
-    radial-gradient(circle, #9c1219 33.3% 34.5%, #8e0f17 40%, #970f18 46.6%, #3a0407 47.1% 47.6%, transparent 48%);
 }
 .etchHi,
 .etchLo {
@@ -418,13 +442,14 @@
   opacity: var(--etch);
   will-change: transform, opacity;
 }
+/* the cut's lit wall: warm, like the lacquer's own highlight; the floor: deep wine, not black */
 .etchHi text,
-.etchHi circle { fill: #ffb9ad; stroke: none; }
-.etchHi .etchCircle { fill: none; stroke: #ffb9ad; stroke-width: 2.2; }
-.etchLo text { fill: #2c0306; }
-.etchLo .etchCircle { fill: none; stroke: #2c0306; stroke-width: 2.4; }
+.etchHi circle { fill: #ff9e88; stroke: none; }
+.etchHi .etchCircle { fill: none; stroke: #ff9e88; stroke-width: 2.2; }
+.etchLo text { fill: #22020a; }
+.etchLo .etchCircle { fill: none; stroke: #22020a; stroke-width: 2.6; }
 .etchRing {
-  font: 700 45px Space, sans-serif;
+  font: 700 48px Space, sans-serif;
   letter-spacing: 0.06em;
 }
 .etchYear {
@@ -460,55 +485,30 @@
 .mouth { transform: rotate(var(--ma, 0deg)) translateX(var(--mx, 0px)); }
 .mouthB { transform: rotate(var(--mab, 0deg)) translateX(var(--mx, 0px)); }
 
-/* ---------- MAT06 · enamel ledge under each presented cover ---------- */
-.ledge {
+/* ---------- light and veils ---------- */
+/* the light field: painted once, moved and scaled by the compositor. Its hole is the story's
+   light; the rest of the chamber falls into penumbra (never black: silhouettes stay legible) */
+.field {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 0;
-  height: 0;
-  transform-style: preserve-3d;
-  visibility: hidden;
-  will-change: transform;
-}
-.ledgeTop,
-.ledgeFront {
-  position: absolute;
-  left: calc(var(--S) * -0.6);
-  width: calc(var(--S) * 1.2);
-  overflow: hidden;
-  opacity: var(--on, 0);
-}
-.ledgeFront {
-  top: 0;
-  height: calc(var(--S) * 0.05);
-  border-radius: 0 0 calc(var(--S) * 0.012) calc(var(--S) * 0.012);
-  background: linear-gradient(#ff9d90 0, #d63a31 8%, #a8211c 34%, #7f1512 72%, #3f0807 100%);
-  box-shadow: 0 calc(var(--S) * 0.03) calc(var(--S) * 0.05) #000c;
-}
-.ledgeGlint {
-  position: absolute;
-  top: 9%;
-  left: 0;
-  width: 16%;
-  height: 22%;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, #fff7f4, #ffd8ce00 100%);
-  opacity: var(--lspec, 0.6);
-  transform: translateX(var(--lx, 240%));
+  width: 512px;
+  height: 512px;
+  margin: -256px 0 0 -256px;
+  background: radial-gradient(
+    closest-side,
+    #04050600 0,
+    #04050600 8%,
+    #0405062e 11%,
+    #04050680 15%,
+    #040506b0 21%,
+    #040506d6 30%,
+    #040506ee 48%,
+    #040506 100%
+  );
+  pointer-events: none;
   will-change: transform, opacity;
 }
-.ledgeTop {
-  top: calc(var(--S) * -0.17);
-  height: calc(var(--S) * 0.17);
-  transform-origin: bottom;
-  transform: rotateX(90deg);
-  background:
-    linear-gradient(90deg, transparent 4%, #00000070 9% 91%, transparent 96%) center 40% / 100% 46% no-repeat,
-    linear-gradient(#b9271f, #df4a3b 50%, #c3372d);
-}
-
-/* ---------- light and veils ---------- */
 .exposure {
   position: absolute;
   inset: 0;
@@ -575,64 +575,106 @@
   opacity: var(--head);
 }
 
-/* R05 · the record card: deep graphite, ivory type, contained red accents */
+/* R05 · editorial: no box. Type set in the penumbra beside the object, line by line (--fp);
+   ivory on graphite, one red hairline, a leader toward the composition */
 .ficha {
+  --fp: 0;
   position: absolute;
   z-index: 3;
-  left: 61%;
+  left: 60%;
   top: 50%;
-  translate: 0 calc(-50% + var(--settle, 0px));
-  width: min(380px, 29vw);
-  padding: 24px 26px 20px;
+  translate: 0 -46%;
+  width: min(420px, 31vw);
   color: var(--ivory);
-  background: linear-gradient(160deg, #1d1f24, #131418 70%);
-  border: 1px solid #2c2f36;
-  box-shadow: 0 1px 0 #ffffff0d inset, 0 24px 60px #000c;
-  opacity: 0;
   visibility: hidden;
+  pointer-events: none;
 }
 .ficha::before {
+  /* a soft local darkness for legibility: no edges, no panel */
   content: "";
   position: absolute;
-  left: 26px;
-  top: 0;
-  width: 44px;
+  inset: -40% -30% -40% -24%;
+  z-index: -1;
+  background: radial-gradient(closest-side, #050607c8, #05060780 55%, transparent);
+  opacity: clamp(0, calc(var(--fp) * 3), 1);
+}
+.ficha[data-side="r"] { left: 8%; }
+.ficha > * {
+  --i: 0;
+  --o: clamp(0, calc(var(--fp) * 5 - var(--i)), 1);
+  opacity: var(--o);
+  translate: 0 calc((1 - var(--o)) * 12px);
+}
+.ficha > :nth-child(2) { --i: 0.6; }
+.ficha > :nth-child(3) { --i: 1.4; }
+.ficha > :nth-child(4) { --i: 2.4; }
+.ficha > :nth-child(5) { --i: 3.2; }
+.meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font: 12px/1.3 DMMono, monospace;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #9c978f;
+  margin: 0 0 14px;
+}
+.meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: #e9a093;
+}
+.meta span::before {
+  content: "";
+  width: 34px;
   height: 2px;
   background: var(--red);
 }
-.meta {
-  font: 12px/1.3 DMMono, monospace;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: #9c978f;
-  margin: 4px 0 12px;
-}
 .recordYear {
-  display: block;
-  font-size: clamp(40px, 3.6vw, 60px);
+  position: relative;
+  display: table;
+  font-size: clamp(76px, 7.6vw, 132px);
   font-weight: 700;
-  letter-spacing: -0.065em;
-  line-height: 0.95;
+  letter-spacing: -0.075em;
+  line-height: 0.82;
   color: var(--ivory);
+  text-shadow: 0 2px 30px #000;
+}
+/* leader: a hairline from the year toward the object it names */
+.recordYear::before {
+  content: "";
+  position: absolute;
+  right: calc(100% + 14px);
+  top: 52%;
+  width: clamp(28px, 6vw, 96px);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #efe7d870);
+}
+.ficha[data-side="r"] .recordYear::before {
+  right: auto;
+  left: calc(100% + 18px);
+  background: linear-gradient(270deg, transparent, #efe7d870);
 }
 .ficha h3 {
-  font: 400 clamp(28px, 2.5vw, 38px) / 1.02 Cormorant, serif;
-  margin: 8px 0 18px;
+  font: italic 400 clamp(30px, 2.7vw, 44px) / 1 Cormorant, serif;
+  margin: 14px 0 22px;
   color: #f4ede1;
+  text-shadow: 0 2px 20px #000;
 }
 .ficha dl {
   margin: 0;
-  padding-top: 12px;
-  border-top: 1px solid #34373e;
   display: flex;
-  flex-wrap: wrap;
-  gap: 10px 26px;
+  gap: 0;
 }
-.ficha dt { color: #8f8a82; font: 12px/1.4 DMMono, monospace; letter-spacing: 0.06em; }
-.ficha dd { font-size: 15px; font-weight: 700; margin: 2px 0 0; color: var(--ivory); }
+.ficha dl > div { padding-right: 22px; }
+.ficha dl > div + div { padding-left: 22px; border-left: 1px solid #ffffff22; }
+.ficha dt { color: #8f8a82; font: 11px/1.4 DMMono, monospace; letter-spacing: 0.12em; text-transform: uppercase; }
+.ficha dd { font-size: 15px; font-weight: 700; margin: 4px 0 0; color: var(--ivory); }
 .source {
-  margin: 16px 0 0;
-  font: 11px/1.5 DMMono, monospace;
+  margin: 22px 0 0;
+  max-width: 36ch;
+  font: 11px/1.55 DMMono, monospace;
   color: #8f8a82;
 }
 
@@ -755,21 +797,23 @@
   .archive .heading h2 { font-size: clamp(30px, 8.6vw, 40px); }
   .intro { font-size: 14px; margin-top: 8px; }
   .ficha {
-    left: 5%;
-    right: 5%;
+    left: 6%;
+    right: 6%;
     top: auto;
-    bottom: 118px;
-    translate: 0 var(--settle, 0px);
+    bottom: 120px;
+    translate: none;
     width: auto;
-    padding: 14px 16px 12px;
   }
-  .ficha::before { left: 16px; }
-  .meta { font-size: 10px; margin: 2px 0 6px; }
-  .recordYear { font-size: 30px; }
-  .ficha h3 { font-size: 24px; margin: 2px 0 8px; }
-  .ficha dl { padding-top: 6px; gap: 4px 18px; }
+  .ficha::before { inset: -30% -10% -20% -10%; }
+  .meta { font-size: 10px; margin: 0 0 6px; }
+  .meta span::before { width: 22px; }
+  .recordYear { font-size: 58px; }
+  .recordYear::before { display: none; }
+  .ficha h3 { font-size: 27px; margin: 6px 0 10px; }
+  .ficha dl > div { padding-right: 14px; }
+  .ficha dl > div + div { padding-left: 14px; }
   .ficha dd { font-size: 13px; }
-  .source { margin-top: 6px; font-size: 10px; }
+  .source { margin-top: 8px; font-size: 10px; }
   .dock { flex-direction: column-reverse; align-items: stretch; gap: 8px; bottom: 14px; }
   .index { justify-content: space-between; }
   .index button { flex: 1; min-width: 0; font-size: 15px; }
@@ -779,7 +823,7 @@
 }
 
 /* ---------- reduced motion: the settled composition, the card, instant changes ---------- */
-.archive[data-mode="static"] .ficha { opacity: 1; visibility: visible; }
+.archive[data-mode="static"] .ficha { --fp: 1 !important; visibility: visible !important; }
 @media (prefers-reduced-motion: reduce) {
   .archive *,
   .archive *::before,
