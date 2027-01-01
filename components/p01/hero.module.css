@@ -1,0 +1,167 @@
+/* H01 · La materia del sonido */
+.hero {
+  position: relative;
+  /* the stage plus the scroll length of the hand-over (I03) */
+  height: calc(100svh - var(--hdr, 73px) + 60svh);
+  background: #111113;
+  border-bottom: 1px solid #2a1414;
+}
+.stage {
+  background: #121214;
+  position: sticky;
+  top: var(--hdr-stick, 73px);
+  height: calc(100svh - var(--hdr, 73px));
+  min-height: 420px;
+  overflow: hidden;
+  isolation: isolate;
+  touch-action: pan-y pinch-zoom;
+}
+.canvas,
+.still {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.canvas {
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+.hero[data-mode="motion"] .canvas {
+  opacity: 1;
+}
+.still {
+  opacity: 0;
+  padding: 7% 12% 15%;
+  box-sizing: border-box;
+  overflow: visible;
+  background: #121214;
+}
+.hero[data-boot="static"] {
+  height: calc(100svh - var(--hdr, 73px));
+}
+.hero[data-mode="static"] .still {
+  opacity: 1;
+}
+.hero[data-boot="static"] .stage {
+  position: relative;
+  top: 0;
+}
+.title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.foot {
+  position: absolute;
+  left: 5%;
+  right: 5%;
+  bottom: clamp(18px, 3.2vh, 34px);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 24px;
+  pointer-events: none;
+}
+/* only the controls catch the pointer; the words over the membrane let a tap through */
+.foot a,
+.foot button {
+  pointer-events: auto;
+}
+.lead {
+  display: grid;
+  gap: 10px;
+}
+.phrase {
+  margin: 0;
+  font-family: Cormorant, serif;
+  font-size: clamp(22px, 2.1vw, 32px);
+  line-height: 1.05;
+  color: #e7dccb;
+  text-shadow: 0 1px 12px #000c;
+}
+.explore {
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  color: #d4c8ba !important;
+  display: inline-flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 44px;
+  width: fit-content;
+}
+.explore:hover {
+  color: #fff !important;
+}
+.resonate {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 4px;
+  background: none;
+  border: 0;
+  color: #cdbfb1;
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  opacity: 0;
+  transition: opacity 0.6s ease, color 0.2s;
+  pointer-events: none;
+}
+.resonate[data-on="1"] {
+  opacity: 1;
+  pointer-events: auto;
+}
+.hero[data-handover="1"] .resonate {
+  opacity: 0;
+  pointer-events: none;
+}
+.resonate:hover {
+  color: #fff;
+}
+.ring {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid #c8433b;
+  box-shadow: inset 0 0 0 4px #121214, inset 0 0 0 5px #c8433b88;
+}
+@media (max-width: 800px) {
+  .hero {
+    height: calc(100svh - var(--hdr, 104px) + 50svh);
+  }
+  .still {
+    padding: 14% 4% 38%;
+  }
+  .foot {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+  .phrase {
+    font-size: 26px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero,
+  .hero[data-mode] {
+    height: calc(100svh - var(--hdr, 73px));
+  }
+  .stage {
+    position: relative;
+    top: 0;
+  }
+  .still {
+    opacity: 1;
+  }
+  .canvas {
+    display: none;
+  }
+}

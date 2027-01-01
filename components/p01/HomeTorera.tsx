@@ -3,6 +3,7 @@ import { useState } from "react";
 import Image from "next/image";
 import { logo } from "@/lib/archivo";
 import LiveArchive from "./LiveArchive";
+import HeroTorera from "./HeroTorera";
 import styles from "./home.module.css";
 
 const facebook = "https://www.facebook.com/BandaToreraDelValle1";
@@ -16,22 +17,12 @@ export default function HomeTorera() {
  return <div className={styles.site}>
    <a href="#inicio" className={styles.skip}>Saltar al contenido</a>
    <header className={styles.header}>
-    <a href="#inicio" aria-label="Banda Torera del Valle, inicio"><Image src={logo.src} alt={logo.alt} width={155} height={59} className={styles.logo} unoptimized /></a>
+    <a href="#inicio" className={styles.ident} aria-label="Banda Torera del Valle, inicio">Banda Torera del Valle</a>
     <nav aria-label="Navegación principal"><a href="#historia">Historia</a><a href="#experiencias">Experiencias</a><a href="#contratacion">En vivo</a></nav>
     <a href="#contratacion" className={styles.topCta}>Consultar disponibilidad <span aria-hidden>↗</span></a>
    </header>
    <main id="inicio">
-    <section className={styles.hero} aria-labelledby="hero-heading">
-      <div className={styles.heroArt} aria-hidden="true"><Image src="/assets/p01/metal.webp" alt="" fill priority unoptimized sizes="100vw" /></div>
-      <div className={styles.heroShade}/>
-      <div className={styles.heroHalo} aria-hidden="true"/>
-      <div className={styles.heroTop}><span>MÚSICA REGIONAL MEXICANA</span><span>1998 — PRESENTE</span></div>
-      <div className={styles.heroContent}>
-        <h1 id="hero-heading">TORERA</h1>
-        <div className={styles.heroBottom}><div><p className={styles.heroPhrase}>La música que nos reúne.</p><p className={styles.muted}>Banda Torera del Valle</p></div><a className={styles.primary} href="#experiencias">Explorar experiencias <span aria-hidden>↗</span></a></div>
-      </div>
-      <a className={styles.scroll} href="#historia">Descubre nuestra historia <span aria-hidden>↓</span></a>
-    </section>
+    <HeroTorera />
     <LiveArchive />
     <section className={styles.reunion} aria-labelledby="reunion-title">
        <div className={styles.stageArt}><Image src="/assets/p01/escenario.webp" alt="Ilustración conceptual de escenario con luces rojas" fill unoptimized sizes="(max-width: 800px) 100vw, 60vw"/></div>
